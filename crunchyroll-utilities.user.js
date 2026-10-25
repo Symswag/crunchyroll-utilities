@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Crunchyroll Utilities
 // @namespace    http://tampermonkey.net/
-// @version      8.7.7
+// @version      8.7.8
 // @description  Couteau suisse Crunchyroll
 // @author       Symswag
 // @match        *://*.crunchyroll.com/*
@@ -864,6 +864,12 @@
         if (!videoElement.dataset.crSkipInitialized) {
             videoElement.addEventListener('timeupdate', handleTimeUpdate);
             videoElement.addEventListener('playing', handleTimeUpdate);
+            videoElement.addEventListener('loadeddata', handleTimeUpdate);
+
+            if (videoElement.readyState >= 2) {
+                handleTimeUpdate();
+            }
+
             videoElement.addEventListener('loadedmetadata', () => setTimeout(drawHighlights, 1000));
             videoElement.dataset.crSkipInitialized = "true";
         }
