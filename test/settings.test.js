@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const loadScripts = require('./load-scripts');
+
+const { Settings } = loadScripts(['src/shared/constants.js', 'src/shared/settings.js'], ['Settings']);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('normalizeHotkeys fills missing actions with defaults', () => {
+    const hotkeys = plain(Settings.normalizeHotkeys({ openMenu: { key: 'KeyX' }, forward: [{ key: 'KeyD', time: '5' }] }));
+    assert.deepEqual(hotkeys.openMenu, { key: 'KeyX' });
+    assert.deepEqual(hotkeys.togglePlay, { key: 'Space' });
+    assert.deepEqual(hotkeys.forward, [{ key: 'KeyD', time: 5 }]);
+    assert.deepEqual(hotkeys.backward, [{ key: 'KeyQ', time: 85 }]);
+});
+
+test('normalizeHotkeys drops malformed seek entries', () => {
+    const hotkeys = Settings.normalizeHotkeys({ forward: [null, { time: 4 }, { key: 'KeyA', time: -3 }] });
+    assert.deepEqual(plain(hotkeys.forward), [{ key: 'KeyA', time: 1 }]);
+});
+
+test('normalizeCountdown clamps to the allowed range', () => {
+    assert.equal(Settings.normalizeCountdown(undefined), 3);
+    assert.equal(Settings.normalizeCountdown('7'), 7);
+    assert.equal(Settings.normalizeCountdown(0), 1);
+    assert.equal(Settings.normalizeCountdown(99), 15);
+});
+
+test('normalizeSkipTypes defaults every type to enabled', () => {
+    assert.deepEqual(plain(Settings.normalizeSkipTypes({ outro: false, bogus: true })),
+        { intro: true, outro: false, recap: true, preview: true });
+});
+
+test('normalizeUrl trims whitespace and trailing slashes', () => {
+    assert.equal(Settings.normalizeUrl('  https://abc.supabase.co//  '), 'https://abc.supabase.co');
+    assert.equal(Settings.normalizeUrl(undefined), '');
+});

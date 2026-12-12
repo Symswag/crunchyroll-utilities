@@ -1,0 +1,164 @@
+{
+  "extName": {
+    "message": "Crunchyroll Utilities"
+  },
+  "extDescription": {
+    "message": "Couteau suisse Crunchyroll : auto-skip (intro/outro/récap/preview), synchronisation cloud Supabase et raccourcis clavier."
+  },
+  "configTitle": {
+    "message": "⚙️ Paramètres"
+  },
+  "configDesc": {
+    "message": "Entrez vos identifiants Supabase pour synchroniser vos skips entre vos appareils. Sans eux, les skips sont stockés uniquement dans ce navigateur."
+  },
+  "cloudSection": {
+    "message": "☁️ Synchro cloud (Supabase)"
+  },
+  "supabaseUrl": {
+    "message": "URL Supabase"
+  },
+  "supabaseKey": {
+    "message": "Clé API (anon / public)"
+  },
+  "interfaceSection": {
+    "message": "⏱️ Interface"
+  },
+  "countdownLength": {
+    "message": "Compte à rebours avant un skip"
+  },
+  "durationSeconds": {
+    "message": "Durée (secondes)"
+  },
+  "save": {
+    "message": "Sauvegarder"
+  },
+  "saved": {
+    "message": "✅ Paramètres enregistrés"
+  },
+  "savedCloudOk": {
+    "message": "✅ Paramètres enregistrés, cloud connecté"
+  },
+  "savedCloudError": {
+    "message": "⚠️ Paramètres enregistrés, mais le cloud est injoignable"
+  },
+  "hotkeysTitle": {
+    "message": "⌨️ Raccourcis clavier"
+  },
+  "hotkeysHint": {
+    "message": "Cliquez sur une touche puis appuyez sur la nouvelle. Échap annule, Retour arrière désassigne."
+  },
+  "editKey": {
+    "message": "Modifier la touche"
+  },
+  "add": {
+    "message": "Ajouter"
+  },
+  "delete": {
+    "message": "Supprimer"
+  },
+  "close": {
+    "message": "Fermer"
+  },
+  "pressKey": {
+    "message": "Appuyez..."
+  },
+  "unassigned": {
+    "message": "Non assigné"
+  },
+  "hk_togglePlay": {
+    "message": "Lecture / Pause"
+  },
+  "hk_toggleFullscreen": {
+    "message": "Plein écran"
+  },
+  "hk_reloadStream": {
+    "message": "Recharger la vidéo"
+  },
+  "hk_openMenu": {
+    "message": "Ouvrir le menu"
+  },
+  "hk_addAuto": {
+    "message": "Ajout intelligent (Intro/Outro)"
+  },
+  "hk_openIntro": {
+    "message": "Ajout rapide Intro"
+  },
+  "hk_openOutro": {
+    "message": "Ajout rapide Outro"
+  },
+  "hk_forward": {
+    "message": "Avancer"
+  },
+  "hk_backward": {
+    "message": "Reculer"
+  },
+  "autoSkip": {
+    "message": "Skips automatiques :"
+  },
+  "type": {
+    "message": "Type :"
+  },
+  "start": {
+    "message": "Début :"
+  },
+  "end": {
+    "message": "Fin :"
+  },
+  "saveBtn": {
+    "message": "Enregistrer le segment"
+  },
+  "savedList": {
+    "message": "Segments sauvegardés :"
+  },
+  "emptyList": {
+    "message": "Rien pour cet épisode."
+  },
+  "currTime": {
+    "message": "Temps actuel"
+  },
+  "zeroTime": {
+    "message": "Début de l'épisode"
+  },
+  "maxTime": {
+    "message": "Fin de l'épisode"
+  },
+  "type_intro": {
+    "message": "Intro"
+  },
+  "type_outro": {
+    "message": "Outro"
+  },
+  "type_recap": {
+    "message": "Récap"
+  },
+  "type_preview": {
+    "message": "Preview"
+  },
+  "cloudCheck": {
+    "message": "⬇️ Vérification cloud..."
+  },
+  "cloudSend": {
+    "message": "⏳ Envoi vers le cloud..."
+  },
+  "cloudDel": {
+    "message": "⏳ Suppression cloud..."
+  },
+  "cloudSyncOk": {
+    "message": "✅ Synchro cloud OK"
+  },
+  "cloudOk": {
+    "message": "✅ À jour avec le cloud"
+  },
+  "errConn": {
+    "message": "❌ Erreur cloud (modifs gardées en local)"
+  },
+  "cloudDisabled": {
+    "message": "💾 Local uniquement (cloud configurable via l'icône de l'extension)"
+  },
+  "errInvalidTime": {
+    "message": "⚠️ Temps invalide (format mm:ss)"
+  },
+  "errEndBeforeStart": {
+    "message": "⚠️ La fin doit être après le début"
+  }
+}

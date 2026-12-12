@@ -1,0 +1,134 @@
+// =====================================================================
+// Éditeur des raccourcis clavier du popup.
+// Travaille sur un brouillon ; la sauvegarde est faite par popup.js.
+//   - clic sur une touche puis appui : assigne la touche
+//   - Échap : annule, Retour arrière / Suppr : désassigne
+// =====================================================================
+'use strict';
+
+const HotkeyEditor = (() => {
+    let container = null;
+    let draft = null;
+    /** Capture en cours : { button, assign(code) } ou null. */
+    let capture = null;
+
+    function stopCapture() {
+        if (!capture) return;
+        capture.button.classList.remove('cr-capturing');
+        capture.button.textContent = I18n.formatKey(capture.currentKey());
+        capture = null;
+    }
+
+    function startCapture(button, currentKey, assign) {
+        stopCapture();
+        capture = { button, currentKey, assign };
+        button.classList.add('cr-capturing');
+        button.textContent = I18n.t('pressKey');
+    }
+
+    function onKeyDown(event) {
+        if (!capture) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.code === 'Escape') {
+            stopCapture();
+            return;
+        }
+        const code = ['Backspace', 'Delete'].includes(event.code) ? CR.UNASSIGNED : event.code;
+        capture.assign(code);
+        stopCapture();
+    }
+
+    function keyButton(getKey, setKey) {
+        const button = el('button', {
+            type: 'button',
+            class: 'cr-btn-time cr-hk-btn',
+            title: I18n.t('editKey'),
+            text: I18n.formatKey(getKey())
+        });
+        button.addEventListener('click', () => {
+            if (capture?.button === button) stopCapture();
+            else startCapture(button, getKey, setKey);
+        });
+        return button;
+    }
+
+    function renderSingleActions() {
+        return el('div', { class: 'cr-section' }, CR.SINGLE_HOTKEY_ACTIONS.map((action) => el('div', { class: 'cr-hk-row' },
+            el('span', { class: 'cr-hk-label', text: I18n.t(`hk_${action}`) }),
+            keyButton(() => draft[action].key, (code) => { draft[action].key = code; })
+        )));
+    }
+
+    function renderSeekAction(action) {
+        const entries = draft[action];
+        const header = el('div', { class: 'cr-hk-header' },
+            el('span', { class: 'cr-hk-label', text: I18n.t(`hk_${action}`) }),
+            el('button', {
+                type: 'button',
+                class: 'cr-icon-btn cr-hk-add',
+                title: I18n.t('add'),
+                text: '+',
+                onClick: () => {
+                    entries.push({ key: CR.UNASSIGNED, time: 10 });
+                    render();
+                }
+            })
+        );
+
+        const rows = entries.map((entry, index) => el('div', { class: 'cr-hk-row' },
+            el('label', { class: 'cr-number-field', title: I18n.t('durationSeconds') },
+                el('input', {
+                    type: 'number',
+                    min: 1,
+                    value: entry.time,
+                    onChange: (event) => {
+                        entry.time = Math.max(1, Math.round(Number(event.target.value)) || 1);
+                        event.target.value = entry.time;
+                    }
+                }),
+                el('span', { text: 's' })
+            ),
+            el('div', { class: 'cr-hk-actions' },
+                keyButton(() => entry.key, (code) => { entry.key = code; }),
+                el('button', {
+                    type: 'button',
+                    class: 'cr-icon-btn cr-hk-delete',
+                    title: I18n.t('delete'),
+                    text: '✖',
+                    onClick: () => {
+                        entries.splice(index, 1);
+                        render();
+                    }
+                })
+            )
+        ));
+
+        return el('div', { class: 'cr-section' }, header, rows);
+    }
+
+    function render() {
+        stopCapture();
+        container.replaceChildren(
+            el('div', { class: 'cr-section-title', text: I18n.t('hotkeysTitle') }),
+            renderSingleActions(),
+            ...CR.SEEK_HOTKEY_ACTIONS.map(renderSeekAction),
+            el('p', { class: 'cr-hint', text: I18n.t('hotkeysHint') })
+        );
+    }
+
+    return {
+        mount(target, hotkeys) {
+            container = target;
+            draft = hotkeys;
+            window.addEventListener('keydown', onKeyDown, true);
+            render();
+        },
+
+        /** Brouillon actuel (à passer à Settings.save). */
+        value() {
+            stopCapture();
+            return draft;
+        }
+    };
+})();

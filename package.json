@@ -1,0 +1,8 @@
+{
+  "name": "crunchyroll-utilities",
+  "private": true,
+  "description": "Chrome extension: Crunchyroll auto-skip, cloud sync and keyboard shortcuts",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "extName": {
+    "message": "Crunchyroll Utilities"
+  },
+  "extDescription": {
+    "message": "Crunchyroll Swiss Army knife: auto-skip (intro/outro/recap/preview), Supabase cloud sync and keyboard shortcuts."
+  },
+  "configTitle": {
+    "message": "⚙️ Settings"
+  },
+  "configDesc": {
+    "message": "Enter your Supabase credentials to sync your skips across devices. Without them, skips are only stored in this browser."
+  },
+  "cloudSection": {
+    "message": "☁️ Cloud sync (Supabase)"
+  },
+  "supabaseUrl": {
+    "message": "Supabase URL"
+  },
+  "supabaseKey": {
+    "message": "API key (anon / public)"
+  },
+  "interfaceSection": {
+    "message": "⏱️ Interface"
+  },
+  "countdownLength": {
+    "message": "Countdown before a skip"
+  },
+  "durationSeconds": {
+    "message": "Duration (seconds)"
+  },
+  "save": {
+    "message": "Save"
+  },
+  "saved": {
+    "message": "✅ Settings saved"
+  },
+  "savedCloudOk": {
+    "message": "✅ Settings saved, cloud connected"
+  },
+  "savedCloudError": {
+    "message": "⚠️ Settings saved, but the cloud is unreachable"
+  },
+  "hotkeysTitle": {
+    "message": "⌨️ Keyboard shortcuts"
+  },
+  "hotkeysHint": {
+    "message": "Click a key, then press the new one. Esc cancels, Backspace unassigns."
+  },
+  "editKey": {
+    "message": "Change key"
+  },
+  "add": {
+    "message": "Add"
+  },
+  "delete": {
+    "message": "Delete"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "pressKey": {
+    "message": "Press..."
+  },
+  "unassigned": {
+    "message": "Unassigned"
+  },
+  "hk_togglePlay": {
+    "message": "Play / Pause"
+  },
+  "hk_toggleFullscreen": {
+    "message": "Toggle fullscreen"
+  },
+  "hk_reloadStream": {
+    "message": "Reload stream"
+  },
+  "hk_openMenu": {
+    "message": "Open menu"
+  },
+  "hk_addAuto": {
+    "message": "Smart add (Intro/Outro)"
+  },
+  "hk_openIntro": {
+    "message": "Quick add Intro"
+  },
+  "hk_openOutro": {
+    "message": "Quick add Outro"
+  },
+  "hk_forward": {
+    "message": "Forward"
+  },
+  "hk_backward": {
+    "message": "Backward"
+  },
+  "autoSkip": {
+    "message": "Auto-skips:"
+  },
+  "type": {
+    "message": "Type:"
+  },
+  "start": {
+    "message": "Start:"
+  },
+  "end": {
+    "message": "End:"
+  },
+  "saveBtn": {
+    "message": "Save segment"
+  },
+  "savedList": {
+    "message": "Saved segments:"
+  },
+  "emptyList": {
+    "message": "Nothing for this episode."
+  },
+  "currTime": {
+    "message": "Current time"
+  },
+  "zeroTime": {
+    "message": "Start of episode"
+  },
+  "maxTime": {
+    "message": "End of episode"
+  },
+  "type_intro": {
+    "message": "Intro"
+  },
+  "type_outro": {
+    "message": "Outro"
+  },
+  "type_recap": {
+    "message": "Recap"
+  },
+  "type_preview": {
+    "message": "Preview"
+  },
+  "cloudCheck": {
+    "message": "⬇️ Checking cloud..."
+  },
+  "cloudSend": {
+    "message": "⏳ Sending to cloud..."
+  },
+  "cloudDel": {
+    "message": "⏳ Deleting from cloud..."
+  },
+  "cloudSyncOk": {
+    "message": "✅ Cloud sync OK"
+  },
+  "cloudOk": {
+    "message": "✅ Up to date with cloud"
+  },
+  "errConn": {
+    "message": "❌ Cloud error (changes kept locally)"
+  },
+  "cloudDisabled": {
+    "message": "💾 Local only (configure cloud via the extension icon)"
+  },
+  "errInvalidTime": {
+    "message": "⚠️ Invalid time (expected mm:ss)"
+  },
+  "errEndBeforeStart": {
+    "message": "⚠️ The end must be after the start"
+  }
+}

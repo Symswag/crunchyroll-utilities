@@ -1,0 +1,68 @@
+/* =====================================================================
+   Styles propres au popup de l'extension.
+   ===================================================================== */
+
+body {
+    margin: 0;
+    width: 320px;
+    background: #0e0f12;
+    color: #fff;
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.cr-popup {
+    padding: 15px;
+}
+
+.cr-hint-block {
+    margin: 0 0 10px;
+}
+
+/* Raccourcis clavier */
+.cr-hk-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+}
+.cr-hk-label {
+    color: #aaa;
+    font-size: 12px;
+}
+.cr-hk-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+}
+.cr-hk-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.cr-hk-btn {
+    width: 85px;
+    font-weight: bold;
+    background: rgba(244, 117, 33, 0.1);
+    color: #fff;
+}
+.cr-hk-btn.cr-capturing {
+    background: #dc3545;
+    border-color: #dc3545;
+    animation: cr-pulse 1s infinite;
+}
+.cr-hk-add {
+    color: #f47521;
+    font-size: 18px;
+}
+.cr-hk-delete {
+    color: #dc3545;
+    font-size: 14px;
+}
+
+@keyframes cr-pulse {
+    50% { opacity: 0.5; }
+}

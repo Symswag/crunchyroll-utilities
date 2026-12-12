@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Crunchyroll Utilities</title>
+  <link rel="stylesheet" href="../shared/ui.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <form class="cr-popup" id="cr-settings-form" novalidate>
+    <div class="cr-menu-header">
+      <h3 data-i18n="configTitle"></h3>
+    </div>
+
+    <div class="cr-section-title" data-i18n="cloudSection"></div>
+    <p class="cr-hint cr-hint-block" data-i18n="configDesc"></p>
+    <div class="cr-section">
+      <label class="cr-field-label" for="cr-supa-url" data-i18n="supabaseUrl"></label>
+      <input type="url" class="cr-input-full" id="cr-supa-url" placeholder="https://xxx.supabase.co" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="cr-section">
+      <label class="cr-field-label" for="cr-supa-key" data-i18n="supabaseKey"></label>
+      <input type="password" class="cr-input-full" id="cr-supa-key" placeholder="eyJhbGciOiJIUzI1Ni..." autocomplete="off">
+    </div>
+
+    <hr class="cr-separator">
+
+    <div class="cr-section-title" data-i18n="interfaceSection"></div>
+    <div class="cr-section">
+      <div class="cr-hk-row">
+        <label class="cr-hk-label" for="cr-countdown-sec" data-i18n="countdownLength"></label>
+        <span class="cr-number-field" data-i18n-title="durationSeconds">
+          <input type="number" id="cr-countdown-sec" min="1" max="15">
+          <span>s</span>
+        </span>
+      </div>
+    </div>
+
+    <hr class="cr-separator">
+
+    <div id="cr-hotkeys-container"></div>
+
+    <button type="submit" class="cr-btn-save" data-i18n="save"></button>
+    <div class="cr-sync-status" id="cr-status" aria-live="polite"></div>
+  </form>
+
+  <script src="../shared/constants.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/settings.js"></script>
+  <script src="../shared/dom.js"></script>
+  <script src="../shared/cloud.js"></script>
+  <script src="hotkey-editor.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
