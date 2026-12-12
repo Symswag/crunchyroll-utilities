@@ -20,12 +20,13 @@ const HANDLERS = {
     [CR.MESSAGES.oauthStart]: () => SupabaseOAuth.start(),
     [CR.MESSAGES.oauthStatus]: () => SupabaseOAuth.status(),
     [CR.MESSAGES.oauthSelect]: ({ ref }) => SupabaseOAuth.select(ref),
+    [CR.MESSAGES.oauthCreate]: ({ organization }) => SupabaseOAuth.create(organization),
     [CR.MESSAGES.oauthCancel]: () => SupabaseOAuth.cancel()
 };
 
 // La connexion OAuth ne se fait que depuis le popup, pas depuis une page Crunchyroll.
 const POPUP_ONLY = new Set([
-    CR.MESSAGES.oauthStart, CR.MESSAGES.oauthStatus, CR.MESSAGES.oauthSelect, CR.MESSAGES.oauthCancel
+    CR.MESSAGES.oauthStart, CR.MESSAGES.oauthStatus, CR.MESSAGES.oauthSelect, CR.MESSAGES.oauthCreate, CR.MESSAGES.oauthCancel
 ]);
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

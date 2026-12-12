@@ -225,7 +225,7 @@
     "message": "Connection cancelled."
   },
   "cloudError_no_project": {
-    "message": "❌ No Supabase project found. Create one on supabase.com, then try again."
+    "message": "❌ No Supabase project or organization found. Create an organization on supabase.com, then try again."
   },
   "cloudError_project_inactive": {
     "message": "❌ This project is paused or unavailable. Resume it in the Supabase dashboard, or choose another one."
@@ -238,5 +238,38 @@
   },
   "cloudError_not_configured": {
     "message": "❌ Supabase connection is not available in this build. Use the manual setup."
+  },
+  "cloudCreateProject": {
+    "message": "➕ Create a new project"
+  },
+  "cloudCreateProjectIn": {
+    "message": "➕ Create a new project in $ORG$",
+    "placeholders": {
+      "org": {
+        "content": "$1",
+        "example": "My organization"
+      }
+    }
+  },
+  "cloudCreateAndUse": {
+    "message": "Create the project"
+  },
+  "cloudCreatingStart": {
+    "message": "⏳ Creating a new Supabase project... This takes 1 to 2 minutes. You can close this popup."
+  },
+  "cloudCreatingProject": {
+    "message": "⏳ Creating the Supabase project $NAME$... This takes 1 to 2 minutes. You can close this popup.",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "crunchyroll-utilities"
+      }
+    }
+  },
+  "cloudError_project_create_failed": {
+    "message": "❌ Supabase could not create the project. Check your organization on supabase.com, or choose an existing project."
+  },
+  "cloudError_project_create_timeout": {
+    "message": "❌ The new project is taking too long to start. Try again in a few minutes: it will appear in the list."
   }
 }

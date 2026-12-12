@@ -26,10 +26,11 @@ After updating the files, click **Reload** on the extension card, then reload th
 
 ### Connect with Supabase (recommended)
 
-1. Create a project on [Supabase](https://supabase.com/) if you don't have one yet.
-2. Click the extension icon, then **Connect with Supabase**.
-3. Sign in to Supabase and authorize the extension.
-4. If you have several projects, reopen the popup, choose one and click **Use this project**.
+1. Click the extension icon, then **Connect with Supabase**.
+2. Sign in to Supabase and authorize the extension.
+3. Reopen the popup and pick a project in the list:
+   - an existing project, then click **Use this project**;
+   - or **Create a new project**, then click **Create the project**. The extension creates a project named `crunchyroll-utilities` in your organization, in the region closest to you. This takes 1 to 2 minutes, and you can close the popup in the meantime. Its database password is random: reset it from the Supabase dashboard if you ever need it.
 
 The extension then creates the `episode_skips` table in that project, with row-level security and an access policy for the public key. It reads the project URL and its public API key, saves them, and checks the connection. The Supabase authorization is only used for this setup: the extension revokes it once setup is done.
 
@@ -68,7 +69,7 @@ The button only appears when `CR.SUPABASE_OAUTH.clientId` and `CR.SUPABASE_OAUTH
 
 1. **Create the OAuth app.** In your Supabase organization settings, open **OAuth Apps** and publish an app.
    - Redirect URI: `https://obmkinciladaakcnoagbdlhiccpjcmdn.chromiumapp.org/`. This is the extension ID pinned by the `key` field in `manifest.json`.
-   - Scopes: **Projects: Read**, **Secrets: Read** and **Database: Write**.
+   - Scopes: **Projects: Write** (read projects and create a new one), **Organizations: Read**, **Secrets: Read** and **Database: Write**. Without **Organizations: Read** the popup only offers existing projects.
 2. **Deploy the token proxy.** This Edge Function keeps the client secret out of the extension. Deploy it to any Supabase project you own:
    ```bash
    supabase secrets set CR_OAUTH_CLIENT_ID=<client id> CR_OAUTH_CLIENT_SECRET=<client secret> \

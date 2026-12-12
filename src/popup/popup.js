@@ -9,8 +9,13 @@
 
     /** Codes d'erreur OAuth traduits (cloudError_<code>) ; les autres sont affichés tels quels. */
     const OAUTH_ERROR_CODES = new Set([
-        'access_denied', 'no_project', 'project_inactive', 'no_public_key', 'session_expired', 'not_configured'
+        'access_denied', 'no_project', 'project_inactive', 'no_public_key', 'session_expired', 'not_configured',
+        'project_create_failed', 'project_create_timeout'
     ]);
+
+    /** Préfixe des options « Créer un nouveau projet » (suivi du slug de l'organisation). */
+    const NEW_PROJECT_PREFIX = 'new:';
+    const CREATING_POLL_MS = 3000;
 
     const form = document.getElementById('cr-settings-form');
     const urlInput = document.getElementById('cr-supa-url');
@@ -32,8 +37,12 @@
         manual: document.getElementById('cr-cloud-manual')
     };
 
-    /** Projets proposés pendant le choix (null hors de cette étape). */
+    /** Projets et organisations proposés pendant le choix (null hors de cette étape). */
     let pendingProjects = null;
+    let pendingOrganizations = [];
+    /** Nom du projet en cours de création (null sinon). */
+    let creatingName = null;
+    let creatingPoll = null;
 
     function setStatus(key) {
         statusEl.textContent = key ? I18n.t(key) : '';
@@ -56,23 +65,70 @@
         }
     }
 
+    const isNewProjectChoice = (value) => value.startsWith(NEW_PROJECT_PREFIX);
+
+    function projectOptions() {
+        const inactive = I18n.t('cloudProjectPaused');
+        const existing = pendingProjects.map((p) => el('option', {
+            value: p.ref,
+            text: `${p.name} (${p.region})${p.status === 'ACTIVE_HEALTHY' ? '' : ` — ${inactive}`}`
+        }));
+        // Une option de création par organisation ; le nom de l'organisation
+        // n'est précisé que s'il y en a plusieurs.
+        const several = pendingOrganizations.length > 1;
+        const create = pendingOrganizations.map((o) => el('option', {
+            value: `${NEW_PROJECT_PREFIX}${o.slug}`,
+            text: several ? I18n.t('cloudCreateProjectIn', [o.name]) : I18n.t('cloudCreateProject')
+        }));
+        if (existing.length && create.length) {
+            return [...existing, el('option', { disabled: true, text: '──────────' }), ...create];
+        }
+        return [...existing, ...create];
+    }
+
+    /** Le bouton dit « Créer le projet » quand une option de création est choisie. */
+    function updateUseButton() {
+        cloud.use.textContent = I18n.t(isNewProjectChoice(cloud.projects.value) ? 'cloudCreateAndUse' : 'cloudUseProject');
+    }
+
     function renderCloud() {
         const configured = Settings.isCloudConfigured();
-        const choosing = Array.isArray(pendingProjects);
+        const creating = creatingName !== null;
+        const choosing = Array.isArray(pendingProjects) && !creating;
 
-        cloud.connected.hidden = !configured || choosing;
+        cloud.connected.hidden = !configured || choosing || creating;
         cloud.project.textContent = configured ? I18n.t('cloudConnectedTo', [hostOf(Settings.get('supabaseUrl'))]) : '';
         cloud.project.title = cloud.project.textContent;
-        cloud.connect.hidden = !OAUTH_ENABLED || configured || choosing;
+        cloud.connect.hidden = !OAUTH_ENABLED || configured || choosing || creating;
         cloud.choose.hidden = !choosing;
 
         if (choosing) {
-            const inactive = I18n.t('cloudProjectPaused');
-            cloud.projects.replaceChildren(...pendingProjects.map((p) => el('option', {
-                value: p.ref,
-                text: `${p.name} (${p.region})${p.status === 'ACTIVE_HEALTHY' ? '' : ` — ${inactive}`}`
-            })));
+            const previous = cloud.projects.value;
+            cloud.projects.replaceChildren(...projectOptions());
+            const options = [...cloud.projects.options];
+            if (options.some((o) => o.value === previous && !o.disabled)) cloud.projects.value = previous;
+            updateUseButton();
         }
+    }
+
+    /** Pendant une création, relire l'état jusqu'à ce qu'elle se termine (le popup a pu être rouvert). */
+    function watchCreation(active) {
+        if (!active) {
+            clearInterval(creatingPoll);
+            creatingPoll = null;
+            return;
+        }
+        if (creatingPoll) return;
+        creatingPoll = setInterval(async () => {
+            const state = await Cloud.oauthStatus().catch(() => null);
+            if (state?.phase === 'creating') return;
+            await Settings.load();
+            fillCredentialInputs();
+            applyOAuthState(state);
+            if (state?.phase !== 'choose' || !state.error) {
+                setCloudStatus(Settings.isCloudConfigured() ? I18n.t('cloudConnectedTo', [hostOf(Settings.get('supabaseUrl'))]) : '');
+            }
+        }, CREATING_POLL_MS);
     }
 
     function fillCredentialInputs() {
@@ -83,7 +139,13 @@
     /** Applique une réponse { phase, projects?, error? } du service worker. */
     function applyOAuthState(state) {
         pendingProjects = state?.phase === 'choose' ? state.projects : null;
-        if (state?.phase === 'error') setCloudStatus(oauthErrorText(state.error));
+        pendingOrganizations = state?.phase === 'choose' ? state.organizations || [] : [];
+        creatingName = state?.phase === 'creating' ? state.projectName : null;
+        if (state?.phase === 'error' || (state?.phase === 'choose' && state.error)) {
+            setCloudStatus(oauthErrorText(state.error));
+        }
+        if (creatingName !== null) setCloudStatus(I18n.t('cloudCreatingProject', [creatingName]));
+        watchCreation(creatingName !== null);
         renderCloud();
     }
 
@@ -140,8 +202,20 @@
         cloud.connectBtn.addEventListener('click', () =>
             runCloudAction(cloud.connectBtn, 'cloudConnecting', () => Cloud.oauthStart()));
 
-        cloud.use.addEventListener('click', () =>
-            runCloudAction(cloud.use, 'cloudSettingUp', () => Cloud.oauthSelect(cloud.projects.value)));
+        cloud.projects.addEventListener('change', updateUseButton);
+
+        cloud.use.addEventListener('click', () => {
+            const choice = cloud.projects.value;
+            if (!isNewProjectChoice(choice)) {
+                runCloudAction(cloud.use, 'cloudSettingUp', () => Cloud.oauthSelect(choice));
+                return;
+            }
+            // La création prend une à deux minutes : masquer le choix pendant l'attente.
+            creatingName = '';
+            renderCloud();
+            runCloudAction(cloud.use, 'cloudCreatingStart',
+                () => Cloud.oauthCreate(choice.slice(NEW_PROJECT_PREFIX.length)));
+        });
 
         cloud.cancel.addEventListener('click', () =>
             runCloudAction(cloud.cancel, 'cloudCancelling', () => Cloud.oauthCancel()));

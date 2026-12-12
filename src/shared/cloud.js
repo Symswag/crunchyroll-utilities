@@ -23,6 +23,7 @@ const Cloud = (() => {
         oauthStart: () => call(CR.MESSAGES.oauthStart),
         oauthStatus: () => call(CR.MESSAGES.oauthStatus),
         oauthSelect: (ref) => call(CR.MESSAGES.oauthSelect, { ref }),
+        oauthCreate: (organization) => call(CR.MESSAGES.oauthCreate, { organization }),
         oauthCancel: () => call(CR.MESSAGES.oauthCancel)
     };
 })();
