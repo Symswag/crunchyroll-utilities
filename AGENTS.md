@@ -29,6 +29,7 @@ src/shared/      loaded in every context
 src/background/
   service-worker.js  importScripts + message HANDLERS map (checks sender.id)
   supabase.js        Supabase REST client (fetchEpisode, upsertSegment, deleteSegment, testConnection)
+  supabase-oauth.js  "Connect with Supabase": OAuth PKCE flow, project choice, table setup
 src/content/     injected on *.crunchyroll.com
   state.js           Session (current episodeId from URL)
   segment-logic.js   pure functions: activeSegments, findUpcoming, computeSkipTarget, guessType...
@@ -41,6 +42,7 @@ src/content/     injected on *.crunchyroll.com
   hotkeys.js         keydown handler (capture phase)
   main.js            entry point: sync loop, video binding, playback tick
 src/popup/       popup.html/js/css + hotkey-editor.js
+supabase/functions/oauth-token/  Deno Edge Function: OAuth code exchange + revoke (holds the client secret)
 test/            Node built-in test runner; load-scripts.js loads the classic scripts into a vm context
 ```
 
@@ -59,6 +61,15 @@ test/            Node built-in test runner; load-scripts.js loads the classic sc
 - **Pure logic** (time maths, skip decisions) goes in `segment-logic.js` / `time.js` and gets unit tests.
 
 ## Key behaviours
+
+- **Connect with Supabase (OAuth):**
+  - enabled only when `CR.SUPABASE_OAUTH.clientId` and `tokenProxyUrl` are set; otherwise the popup shows the manual setup only;
+  - the service worker runs `chrome.identity.launchWebAuthFlow` with PKCE; the code is exchanged through the `oauth-token` Edge Function, never with a secret in the extension;
+  - the Management API token is kept in `chrome.storage.session` (`CR.OAUTH_SESSION_KEY`) only while the user picks a project, then revoked and erased;
+  - setup runs idempotent SQL (table, RLS, `anon` policy), then stores `https://<ref>.supabase.co` and the public key (publishable first, then legacy anon) in the usual settings, so the sync path is unchanged;
+  - the auth window usually closes the popup: the worker keeps going and stores the outcome (`oauth:status`) for the next time the popup opens;
+  - `oauth:*` messages are refused when they come from a tab.
+- **API keys:** publishable keys (`sb_publishable_...`) are not JWTs, so they are sent in the `apikey` header only; legacy JWT keys also go in `Authorization: Bearer`.
 
 - **Episode storage:** each episode is a local record under `cr_episode:<episodeId>`, shaped `{ segments: { intro: {start, end}, ... }, pending: { intro: 'upsert' | 'delete' } }`.
   - Pending operations are flushed on the next load once the cloud is configured.
@@ -92,3 +103,13 @@ To check by hand: reload the extension in `chrome://extensions`, then reload a C
 ## Release
 
 Bump `version` in `manifest.json`, and the badge in `README.md` with it. Keep the `key` field: it pins the extension ID.
+
+Every change that ships to users bumps the version, in the same commit. The version is `MAJOR.MINOR.PATCH`; bump one part and reset the parts to its right to 0:
+
+| Change | Bump | Example |
+|---|---|---|
+| Bug fix, small tweak, wording or translation fix, minor addition to an existing feature | PATCH | `1.0.0` → `1.0.1` |
+| New feature or new setting, backward compatible (existing settings and data keep working) | MINOR | `1.0.1` → `1.1.0` |
+| Breaking change: existing users lose data or settings, must reconfigure, or a feature is removed | MAJOR | `1.1.0` → `2.0.0` |
+
+Changes that never reach users (tests, `AGENTS.md`, README-only edits, tooling) do not bump the version. When one commit mixes several kinds, apply the highest bump only once.

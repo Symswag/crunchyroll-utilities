@@ -9,10 +9,17 @@ const Supabase = (() => {
     const TABLE = 'episode_skips';
     const TIMEOUT_MS = 10000;
 
-    async function credentials() {
-        await Settings.load();
-        const url = Settings.get('supabaseUrl');
-        const key = Settings.get('supabaseKey');
+    /** Identifiants enregistrés, ou ceux passés explicitement (test avant sauvegarde). */
+    async function credentials(override) {
+        let url;
+        let key;
+        if (override) {
+            ({ url, key } = override);
+        } else {
+            await Settings.load();
+            url = Settings.get('supabaseUrl');
+            key = Settings.get('supabaseKey');
+        }
         if (!url || !key) throw new Error('Supabase credentials are not configured.');
         let parsed;
         try {
@@ -24,14 +31,15 @@ const Supabase = (() => {
         return { url, key };
     }
 
-    async function request(method, params, { body, prefer } = {}) {
-        const { url, key } = await credentials();
+    /** Les clés legacy (anon) sont des JWT ; les clés publishable (sb_publishable_...) n'en sont pas. */
+    const isJwt = (key) => key.split('.').length === 3;
+
+    async function request(method, params, { body, prefer, override } = {}) {
+        const { url, key } = await credentials(override);
         const endpoint = `${url}/rest/v1/${TABLE}?${new URLSearchParams(params)}`;
-        const headers = {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
-            'Content-Type': 'application/json'
-        };
+        const headers = { apikey: key, 'Content-Type': 'application/json' };
+        // Une clé publishable n'est pas un JWT : seul l'en-tête apikey est envoyé.
+        if (isJwt(key)) headers.Authorization = `Bearer ${key}`;
         if (prefer) headers.Prefer = prefer;
 
         const response = await fetch(endpoint, {
@@ -50,9 +58,12 @@ const Supabase = (() => {
     }
 
     return {
-        /** Vérifie que l'URL, la clé et la table sont accessibles. */
-        async testConnection() {
-            await request('GET', { select: 'episode_id', limit: '1' });
+        /**
+         * Vérifie que l'URL, la clé et la table sont accessibles.
+         * `override` ({ url, key }) n'est passé que par le service worker lui-même.
+         */
+        async testConnection(override) {
+            await request('GET', { select: 'episode_id', limit: '1' }, { override });
             return true;
         },
 

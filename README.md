@@ -1,6 +1,6 @@
 # ⚙️ Crunchyroll Utilities
 
-![Version](https://img.shields.io/badge/version-9.1.0-orange.svg)
+![Version](https://img.shields.io/badge/version-9.2.0-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20Extension-blue.svg)
 
 A lightweight "Swiss Army knife" Chrome extension for Crunchyroll: auto-skip of intros, outros, recaps and previews, optional cloud sync through Supabase, and customizable keyboard shortcuts.
@@ -24,8 +24,22 @@ After updating the files, click **Reload** on the extension card, then reload th
 
 ## ☁️ Cloud sync setup (Supabase, optional)
 
-1. Create a project on [Supabase](https://supabase.com/).
-2. In the SQL editor, create the table:
+### Connect with Supabase (recommended)
+
+1. Create a project on [Supabase](https://supabase.com/) if you don't have one yet.
+2. Click the extension icon, then **Connect with Supabase**.
+3. Sign in to Supabase and authorize the extension.
+4. If you have several projects, reopen the popup, choose one and click **Use this project**.
+
+The extension then creates the `episode_skips` table in that project, with row-level security and an access policy for the public key. It reads the project URL and its public API key, saves them, and checks the connection. The Supabase authorization is only used for this setup: the extension revokes it once setup is done.
+
+**Disconnect** removes the stored URL and key. Your segments stay in the browser.
+
+### Manual setup
+
+Open **Manual setup** in the popup to enter the credentials yourself.
+
+1. In the SQL editor, create the table:
    ```sql
    create table episode_skips (
      episode_id text not null,
@@ -43,10 +57,25 @@ After updating the files, click **Reload** on the extension card, then reload th
      alter column end_time type double precision;
    ```
    For a personal project you can disable RLS on this table; otherwise add select/insert/update/delete policies for the `anon` role.
-3. Copy the **Project URL** and the **anon / public API key**.
-4. Click the extension icon, paste both values and click **Save**: the popup tells you whether the connection works.
+2. Copy the **Project URL** and the **publishable** (or legacy **anon**) API key.
+3. Paste both values and click **Save**: the popup tells you whether the connection works.
 
 Segments saved before the cloud was configured are uploaded the next time you open the episode.
+
+### For maintainers: enabling "Connect with Supabase"
+
+The button only appears when `CR.SUPABASE_OAUTH.clientId` and `CR.SUPABASE_OAUTH.tokenProxyUrl` are set in `src/shared/constants.js`.
+
+1. **Create the OAuth app.** In your Supabase organization settings, open **OAuth Apps** and publish an app.
+   - Redirect URI: `https://obmkinciladaakcnoagbdlhiccpjcmdn.chromiumapp.org/`. This is the extension ID pinned by the `key` field in `manifest.json`.
+   - Scopes: **Projects: Read**, **Secrets: Read** and **Database: Write**.
+2. **Deploy the token proxy.** This Edge Function keeps the client secret out of the extension. Deploy it to any Supabase project you own:
+   ```bash
+   supabase secrets set CR_OAUTH_CLIENT_ID=<client id> CR_OAUTH_CLIENT_SECRET=<client secret> \
+     CR_OAUTH_REDIRECT_URIS=https://obmkinciladaakcnoagbdlhiccpjcmdn.chromiumapp.org/
+   supabase functions deploy oauth-token --no-verify-jwt
+   ```
+3. **Configure the extension.** Put the client ID and the function URL (`https://<project-ref>.supabase.co/functions/v1/oauth-token`) in `CR.SUPABASE_OAUTH`.
 
 ## 🎮 Usage
 
@@ -62,7 +91,8 @@ manifest.json
 _locales/{en,fr}/messages.json   translations (chrome.i18n)
 assets/icons/                    extension icons
 src/shared/      code shared by every context (constants, settings, i18n, time, DOM, cloud messaging, common CSS)
-src/background/  service worker: Supabase REST client
+src/background/  service worker: Supabase REST client and OAuth connection
+supabase/functions/oauth-token/  Edge Function that exchanges OAuth codes (keeps the client secret)
 src/content/     content script injected in Crunchyroll (player, skip engine, countdown, menu, shortcuts)
 src/popup/       extension popup (settings and shortcut editor)
 test/            unit tests (Node's built-in test runner)

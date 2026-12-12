@@ -14,14 +14,38 @@
 
     <div class="cr-section-title" data-i18n="cloudSection"></div>
     <p class="cr-hint cr-hint-block" data-i18n="configDesc"></p>
-    <div class="cr-section">
-      <label class="cr-field-label" for="cr-supa-url" data-i18n="supabaseUrl"></label>
-      <input type="url" class="cr-input-full" id="cr-supa-url" placeholder="https://xxx.supabase.co" autocomplete="off" spellcheck="false">
+
+    <div class="cr-section cr-cloud-connected" id="cr-cloud-connected" hidden>
+      <span class="cr-cloud-project" id="cr-cloud-project"></span>
+      <button type="button" class="cr-btn-secondary" id="cr-cloud-disconnect" data-i18n="cloudDisconnect"></button>
     </div>
-    <div class="cr-section">
-      <label class="cr-field-label" for="cr-supa-key" data-i18n="supabaseKey"></label>
-      <input type="password" class="cr-input-full" id="cr-supa-key" placeholder="eyJhbGciOiJIUzI1Ni..." autocomplete="off">
+
+    <div class="cr-section" id="cr-cloud-connect" hidden>
+      <button type="button" class="cr-btn-save cr-btn-connect" id="cr-cloud-connect-btn" data-i18n="cloudConnect"></button>
     </div>
+
+    <div class="cr-section" id="cr-cloud-choose" hidden>
+      <label class="cr-field-label" for="cr-cloud-projects" data-i18n="cloudChooseProject"></label>
+      <select class="cr-input-full" id="cr-cloud-projects"></select>
+      <div class="cr-cloud-actions">
+        <button type="button" class="cr-btn-save" id="cr-cloud-use" data-i18n="cloudUseProject"></button>
+        <button type="button" class="cr-btn-secondary" id="cr-cloud-cancel" data-i18n="cancel"></button>
+      </div>
+    </div>
+
+    <div class="cr-sync-status cr-cloud-status" id="cr-cloud-status" aria-live="polite"></div>
+
+    <details class="cr-manual" id="cr-cloud-manual">
+      <summary data-i18n="manualSetup"></summary>
+      <div class="cr-section">
+        <label class="cr-field-label" for="cr-supa-url" data-i18n="supabaseUrl"></label>
+        <input type="url" class="cr-input-full" id="cr-supa-url" placeholder="https://xxx.supabase.co" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="cr-section">
+        <label class="cr-field-label" for="cr-supa-key" data-i18n="supabaseKey"></label>
+        <input type="password" class="cr-input-full" id="cr-supa-key" placeholder="sb_publishable_... / eyJhbGciOiJIUzI1Ni..." autocomplete="off">
+      </div>
+    </details>
 
     <hr class="cr-separator">
 
