@@ -1,0 +1,75 @@
+// =====================================================================
+// Logique pure des segments (aucun accès au DOM) : calcul des skips,
+// du compte à rebours et devinette du type de segment.
+// =====================================================================
+'use strict';
+
+const SegmentLogic = {
+    /** Un segment est ignoré s'il reste moins que cette marge (s) avant sa fin. */
+    END_TOLERANCE: 0.5,
+
+    /** Pas de skip dans les dernières secondes (laisse l'écran de fin natif). */
+    NO_SKIP_ZONE: 3,
+
+    isValid(segment) {
+        return Boolean(segment)
+            && Number.isFinite(segment.start)
+            && Number.isFinite(segment.end)
+            && segment.end > segment.start;
+    },
+
+    /** Segments valides dont le type est activé, triés par début. */
+    activeSegments(segments, enabledTypes) {
+        return CR.SEGMENT_TYPES
+            .filter((type) => enabledTypes[type] && SegmentLogic.isValid(segments[type]))
+            .map((type) => ({ type, start: segments[type].start, end: segments[type].end }))
+            .sort((a, b) => a.start - b.start);
+    },
+
+    /** Prochain segment qui commence dans moins de `lead` secondes. */
+    findUpcoming(active, currentTime, lead) {
+        return active.find((seg) => currentTime >= seg.start - lead && currentTime < seg.start) || null;
+    },
+
+    /**
+     * Temps auquel sauter si `currentTime` est dans un segment, ou null.
+     * Les segments qui se chevauchent ou se suivent sont enchaînés en un seul saut.
+     */
+    computeSkipTarget(active, currentTime, duration) {
+        if (!Number.isFinite(duration) || duration <= 0) return null;
+        const current = active.find(
+            (seg) => currentTime >= seg.start && currentTime < seg.end - SegmentLogic.END_TOLERANCE
+        );
+        if (!current) return null;
+
+        let target = current.end;
+        for (const seg of active) {
+            if (seg.start <= target && seg.end > target) target = seg.end;
+        }
+        target = Math.min(target, duration - CR.END_MARGIN);
+
+        if (currentTime >= target || currentTime >= duration - SegmentLogic.NO_SKIP_ZONE) return null;
+        return target;
+    },
+
+    /** Type le plus probable à l'ouverture du menu, selon la position dans l'épisode. */
+    guessType(currentTime, duration) {
+        const ratio = duration > 0 ? currentTime / duration : 0;
+        if (ratio > 0.95) return 'preview';
+        if (ratio > 0.8) return 'outro';
+        if (ratio < 0.1 && currentTime > 60) return 'recap';
+        return 'intro';
+    },
+
+    /** Type utilisé par le raccourci "ajout intelligent". */
+    guessQuickAddType(currentTime, duration) {
+        if (currentTime / duration > 0.95) return 'preview';
+        return currentTime < duration / 2 ? 'intro' : 'outro';
+    },
+
+    /** Fin proposée pour un segment commençant à `start`. */
+    defaultEnd(start, duration) {
+        const end = start + CR.DEFAULT_SEGMENT_LENGTH;
+        return Number.isFinite(duration) && duration > 0 ? Math.min(end, duration) : end;
+    }
+};

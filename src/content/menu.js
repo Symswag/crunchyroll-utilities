@@ -1,0 +1,259 @@
+// =====================================================================
+// Menu affiché dans le lecteur : types de skip actifs, ajout d'un
+// segment, liste des segments de l'épisode et état de la synchro.
+// =====================================================================
+'use strict';
+
+const Menu = (() => {
+    /** Durée pendant laquelle les valeurs pré-remplies sont conservées. */
+    const AUTOFILL_MEMORY_MS = 120000;
+    const TRANSIENT_STATUS_MS = 3000;
+
+    const STATUS_MESSAGES = {
+        checking: { key: 'cloudCheck' },
+        sending: { key: 'cloudSend' },
+        deleting: { key: 'cloudDel' },
+        synced: { key: 'cloudSyncOk', transient: true },
+        upToDate: { key: 'cloudOk', transient: true },
+        error: { key: 'errConn' },
+        disabled: { key: 'cloudDisabled' }
+    };
+
+    const TEMPLATE = `
+        <div class="cr-menu-header">
+            <h3>⚙️ CR Utilities</h3>
+            <button class="cr-icon-btn cr-close" data-ref="close" data-i18n-title="close">✖</button>
+        </div>
+
+        <div class="cr-section-title" data-i18n="autoSkip"></div>
+        <div class="cr-types-grid" data-ref="types"></div>
+
+        <hr class="cr-separator">
+
+        <div class="cr-row">
+            <label for="cr-type-sel" data-i18n="type"></label>
+            <select id="cr-type-sel" data-ref="type"></select>
+        </div>
+
+        <div class="cr-row">
+            <label for="cr-start-in" data-i18n="start"></label>
+            <div class="cr-input-group">
+                <input type="text" id="cr-start-in" data-ref="start" placeholder="00:00" autocomplete="off">
+                <button class="cr-btn-time" data-ref="startNow" data-i18n-title="currTime"></button>
+                <button class="cr-btn-time" data-ref="startZero" data-i18n-title="zeroTime"></button>
+            </div>
+        </div>
+
+        <div class="cr-row">
+            <label for="cr-end-in" data-i18n="end"></label>
+            <div class="cr-input-group">
+                <input type="text" id="cr-end-in" data-ref="end" placeholder="01:30" autocomplete="off">
+                <button class="cr-btn-time" data-ref="endNow" data-i18n-title="currTime"></button>
+                <button class="cr-btn-time" data-ref="endMax" data-i18n-title="maxTime"></button>
+            </div>
+        </div>
+
+        <button class="cr-btn-save" data-ref="save" data-i18n="saveBtn"></button>
+        <div class="cr-saved-list">
+            <div class="cr-saved-title" data-i18n="savedList"></div>
+            <div data-ref="list"></div>
+        </div>
+        <div class="cr-sync-status" data-ref="status" aria-live="polite"></div>
+    `;
+
+    let panel = null;
+    let refs = {};
+    let autoFillExpiresAt = 0;
+    let statusTimer = null;
+
+    const typeLabel = (type) => I18n.t(`type_${type}`);
+
+    // ------------------------------------------------------------------
+    // Construction
+    // ------------------------------------------------------------------
+    function build() {
+        panel = el('div', { id: 'cr-skip-menu', class: 'cr-panel' });
+        panel.innerHTML = TEMPLATE;
+        I18n.translate(panel);
+        refs = Object.fromEntries(
+            [...panel.querySelectorAll('[data-ref]')].map((node) => [node.dataset.ref, node])
+        );
+
+        refs.startNow.innerHTML = Icons.clock;
+        refs.endNow.innerHTML = Icons.clock;
+        refs.startZero.innerHTML = Icons.toStart;
+        refs.endMax.innerHTML = Icons.toEnd;
+
+        for (const type of CR.SEGMENT_TYPES) {
+            refs.type.append(el('option', { value: type, text: typeLabel(type) }));
+            refs.types.append(el('label', {},
+                el('input', { type: 'checkbox', value: type, onChange: onSkipTypeToggled }),
+                ` ${typeLabel(type)}`
+            ));
+        }
+        syncSkipTypeCheckboxes();
+
+        // Empêche le lecteur d'interpréter les clics dans le menu (pause, etc.).
+        const stop = (event) => event.stopPropagation();
+        panel.addEventListener('mousedown', stop);
+        panel.addEventListener('click', stop);
+
+        refs.close.addEventListener('click', () => Menu.close());
+        refs.startNow.addEventListener('click', () => {
+            const video = Player.video;
+            if (!video) return;
+            refs.start.value = Time.format(video.currentTime);
+            refs.end.value = Time.format(SegmentLogic.defaultEnd(video.currentTime, video.duration));
+        });
+        refs.startZero.addEventListener('click', () => { refs.start.value = Time.format(0); });
+        refs.endNow.addEventListener('click', () => {
+            if (Player.video) refs.end.value = Time.format(Player.video.currentTime);
+        });
+        refs.endMax.addEventListener('click', () => {
+            const duration = Player.video?.duration;
+            if (Number.isFinite(duration)) refs.end.value = Time.format(duration);
+        });
+        refs.save.addEventListener('click', saveFromForm);
+    }
+
+    function onSkipTypeToggled(event) {
+        const skipTypes = Settings.get('skipTypes');
+        skipTypes[event.target.value] = event.target.checked;
+        Settings.save({ skipTypes });
+    }
+
+    function syncSkipTypeCheckboxes() {
+        if (!panel) return;
+        const skipTypes = Settings.get('skipTypes');
+        refs.types.querySelectorAll('input').forEach((input) => {
+            input.checked = skipTypes[input.value];
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Formulaire
+    // ------------------------------------------------------------------
+    function prefill(type) {
+        const video = Player.video;
+        if (!video) return;
+        refs.type.value = type;
+        refs.start.value = Time.format(video.currentTime);
+        refs.end.value = Time.format(SegmentLogic.defaultEnd(video.currentTime, video.duration));
+        autoFillExpiresAt = Date.now() + AUTOFILL_MEMORY_MS;
+    }
+
+    function clearForm() {
+        refs.start.value = '';
+        refs.end.value = '';
+        autoFillExpiresAt = 0;
+    }
+
+    function saveSegment(type, start, end) {
+        const episodeId = Session.episodeId;
+        if (!episodeId) return;
+
+        if (!Number.isFinite(start) || !Number.isFinite(end)) {
+            Menu.setStatus('errInvalidTime');
+            return;
+        }
+        const duration = Player.video?.duration;
+        if (Number.isFinite(duration)) end = Math.min(end, duration);
+        if (end <= start) {
+            Menu.setStatus('errEndBeforeStart');
+            return;
+        }
+
+        clearForm();
+        SegmentStore.set(episodeId, type, { start, end });
+    }
+
+    function saveFromForm() {
+        saveSegment(refs.type.value, Time.parse(refs.start.value), Time.parse(refs.end.value));
+    }
+
+    // ------------------------------------------------------------------
+    // API publique
+    // ------------------------------------------------------------------
+    return {
+        /** Insère le menu dans le conteneur du lecteur (si absent). */
+        mount(container) {
+            if (panel?.isConnected) return;
+            if (!panel) build();
+            container.append(panel);
+            Menu.renderSavedList();
+        },
+
+        get element() { return panel; },
+
+        isOpen() {
+            return Boolean(panel?.classList.contains('cr-open'));
+        },
+
+        open() {
+            if (!panel) return;
+            panel.classList.add('cr-open');
+            const video = Player.video;
+            if (video && Date.now() > autoFillExpiresAt) {
+                prefill(SegmentLogic.guessType(video.currentTime, video.duration));
+            }
+        },
+
+        close() {
+            panel?.classList.remove('cr-open');
+        },
+
+        toggle() {
+            if (Menu.isOpen()) Menu.close();
+            else Menu.open();
+        },
+
+        /** Ajoute directement un segment de durée par défaut à partir du temps courant. */
+        quickAdd(type) {
+            const video = Player.video;
+            if (!panel || !video) return;
+            panel.classList.add('cr-open');
+            const start = video.currentTime;
+            saveSegment(type, start, SegmentLogic.defaultEnd(start, video.duration));
+        },
+
+        /** Oublie le pré-remplissage (changement d'épisode). */
+        resetAutofill() {
+            autoFillExpiresAt = 0;
+        },
+
+        renderSavedList() {
+            if (!panel) return;
+            const segments = SegmentStore.get(Session.episodeId);
+            const types = CR.SEGMENT_TYPES.filter((type) => segments[type]);
+
+            if (!types.length) {
+                refs.list.replaceChildren(el('div', { class: 'cr-empty', text: I18n.t('emptyList') }));
+                return;
+            }
+            refs.list.replaceChildren(...types.map((type) => el('div', { class: 'cr-saved-item' },
+                el('span', {},
+                    el('b', { class: `cr-type-${type}`, text: typeLabel(type).toUpperCase() }),
+                    ` ${Time.format(segments[type].start)} - ${Time.format(segments[type].end)}`
+                ),
+                el('button', {
+                    title: I18n.t('delete'),
+                    text: '✖',
+                    onClick: () => SegmentStore.remove(Session.episodeId, type)
+                })
+            )));
+        },
+
+        syncSkipTypeCheckboxes,
+
+        /** Affiche un message d'état (clé i18n ou statut du SegmentStore). */
+        setStatus(statusOrKey) {
+            if (!panel) return;
+            const { key, transient } = STATUS_MESSAGES[statusOrKey] || { key: statusOrKey, transient: true };
+            clearTimeout(statusTimer);
+            refs.status.textContent = I18n.t(key);
+            if (transient) {
+                statusTimer = setTimeout(() => { refs.status.textContent = ''; }, TRANSIENT_STATUS_MS);
+            }
+        }
+    };
+})();

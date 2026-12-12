@@ -1,0 +1,224 @@
+/* =====================================================================
+   Composants d'interface communs au menu du lecteur et au popup.
+   Toutes les classes sont préfixées "cr-" pour ne pas entrer en conflit
+   avec les styles de Crunchyroll.
+   ===================================================================== */
+
+/* Couleurs par type de segment (marqueurs de la timeline et liste). */
+.cr-type-intro   { --cr-type-color: #28a745; }
+.cr-type-outro   { --cr-type-color: #dc3545; }
+.cr-type-recap   { --cr-type-color: #ffc107; }
+.cr-type-preview { --cr-type-color: #007bff; }
+
+/* En-tête */
+.cr-menu-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.cr-menu-header h3 {
+    margin: 0;
+    color: #f47521;
+    font-size: 16px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Titres et blocs de section */
+.cr-section-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #ddd;
+    margin-bottom: 8px;
+}
+.cr-section {
+    margin-bottom: 15px;
+    border-left: 2px solid #444;
+    padding-left: 8px;
+}
+.cr-field-label {
+    display: block;
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 4px;
+}
+.cr-separator {
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    margin: 12px 0;
+}
+.cr-hint {
+    font-size: 11px;
+    color: #777;
+    margin: 4px 0 0;
+}
+
+/* Boutons */
+.cr-icon-btn {
+    background: transparent;
+    color: #aaa;
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s;
+}
+.cr-icon-btn:hover {
+    color: #fff;
+}
+.cr-close {
+    font-size: 18px;
+    line-height: 1;
+}
+.cr-btn-time {
+    background: transparent;
+    color: #f47521;
+    border: 1px solid rgba(244, 117, 33, 0.3);
+    padding: 5px 6px;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 13px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.cr-btn-time:hover {
+    background: rgba(244, 117, 33, 0.1);
+    border-color: rgba(244, 117, 33, 0.6);
+}
+.cr-btn-time svg {
+    width: 16px;
+    height: 16px;
+}
+.cr-btn-save {
+    background: #f47521;
+    color: #fff;
+    border: none;
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    text-transform: uppercase;
+    font-size: 13px;
+    transition: background 0.2s;
+}
+.cr-btn-save:hover {
+    background: #df6210;
+}
+
+/* Lignes de formulaire */
+.cr-row {
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+}
+.cr-row label {
+    color: #ddd;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+.cr-input-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+.cr-row input[type="text"] {
+    width: 75px;
+    background: #2a2c33;
+    color: #fff;
+    border: 1px solid #444;
+    padding: 6px;
+    border-radius: 4px;
+    text-align: center;
+    font-family: monospace;
+}
+.cr-row input[type="text"]:focus {
+    border-color: #f47521;
+    outline: none;
+}
+.cr-row select {
+    background: #2a2c33;
+    color: #fff;
+    border: 1px solid #444;
+    padding: 6px;
+    border-radius: 4px;
+    width: 100px;
+    cursor: pointer;
+}
+.cr-input-full {
+    background: #1e1f23;
+    color: #aaa;
+    border: 1px solid #333;
+    padding: 8px;
+    border-radius: 4px;
+    width: 100%;
+    font-family: monospace;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+.cr-input-full:focus {
+    border-color: #f47521;
+    outline: none;
+    color: #fff;
+}
+
+/* Champ numérique compact "[ 85 s ]" */
+.cr-number-field {
+    display: flex;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+.cr-number-field:focus-within {
+    border-color: #f47521;
+    box-shadow: 0 0 5px rgba(244, 117, 33, 0.2);
+}
+.cr-number-field input {
+    width: 35px;
+    background: transparent;
+    color: #f47521;
+    border: none;
+    padding: 4px 0 4px 6px;
+    text-align: right;
+    font-weight: bold;
+    font-family: "Segoe UI", sans-serif;
+    font-size: 13px;
+    -moz-appearance: textfield;
+    appearance: textfield;
+    outline: none;
+}
+.cr-number-field input::-webkit-outer-spin-button,
+.cr-number-field input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+.cr-number-field span {
+    color: #666;
+    font-size: 11px;
+    padding: 0 6px 0 2px;
+    font-weight: bold;
+    user-select: none;
+}
+
+.cr-sync-status {
+    font-size: 11px;
+    text-align: center;
+    margin-top: 10px;
+    min-height: 1em;
+    color: #aaa;
+}

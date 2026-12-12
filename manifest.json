@@ -1,22 +1,26 @@
 {
   "manifest_version": 3,
-  "name": "Crunchyroll Utilities",
-  "version": "8.7.8",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6RW5lGhT0GTHxEzUKubrCOBr4T5lL3WZFzl/JMgpH+YFoQb+4sH6nX3nWigOK7Zq8L4lWXSOVccYGlsgy6Y/Dk35Lj3P9orLL9F9tos7LjlZhxtDj3h8WAejWa1bVEIKGob9PJI+crPZU88ZsHSegj1m67TFXNFnEmgFmcA4+Ye08eLpueVueSn+h1t6QnW0UN0yQLqTWRoEN5vE+/jdgexQb44uz8owJ0SvN8nkNTeohQgyn8PEm/Qk/RrnDD6oS5YCyXhOmuyV8k76f5ktCQ1VYDxeRdrkxat4vF8fGLK9wo52LQjh8MTIHwB2FIFQ4B2XLjiQGdknYvYXgNTN1QIDAQAB",
-  "description": "Couteau suisse Crunchyroll : Auto-skip (Intro/Outro/Recap/Preview), synchronisation cloud Supabase et raccourcis clavier.",
+  "name": "__MSG_extName__",
+  "version": "9.0.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
   "author": "Symswag",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6RW5lGhT0GTHxEzUKubrCOBr4T5lL3WZFzl/JMgpH+YFoQb+4sH6nX3nWigOK7Zq8L4lWXSOVccYGlsgy6Y/Dk35Lj3P9orLL9F9tos7LjlZhxtDj3h8WAejWa1bVEIKGob9PJI+crPZU88ZsHSegj1m67TFXNFnEmgFmcA4+Ye08eLpueVueSn+h1t6QnW0UN0yQLqTWRoEN5vE+/jdgexQb44uz8owJ0SvN8nkNTeohQgyn8PEm/Qk/RrnDD6oS5YCyXhOmuyV8k76f5ktCQ1VYDxeRdrkxat4vF8fGLK9wo52LQjh8MTIHwB2FIFQ4B2XLjiQGdknYvYXgNTN1QIDAQAB",
+  "minimum_chrome_version": "103",
   "permissions": [
     "storage"
   ],
   "host_permissions": [
-    "*://*.crunchyroll.com/*",
     "https://*.supabase.co/*"
   ],
-    "icons": {
-    "128": "assets/logo.png"
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
   },
   "background": {
-    "service_worker": "background/background.js"
+    "service_worker": "src/background/service-worker.js"
   },
   "content_scripts": [
     {
@@ -24,18 +28,38 @@
         "*://*.crunchyroll.com/*"
       ],
       "css": [
-        "styles/styles.css"
+        "src/shared/ui.css",
+        "src/content/content.css"
       ],
       "js": [
-        "scripts/content.js"
+        "src/shared/constants.js",
+        "src/shared/i18n.js",
+        "src/shared/settings.js",
+        "src/shared/time.js",
+        "src/shared/dom.js",
+        "src/shared/cloud.js",
+        "src/content/state.js",
+        "src/content/icons.js",
+        "src/content/segment-logic.js",
+        "src/content/segment-store.js",
+        "src/content/player.js",
+        "src/content/countdown.js",
+        "src/content/highlights.js",
+        "src/content/menu.js",
+        "src/content/player-button.js",
+        "src/content/hotkeys.js",
+        "src/content/main.js"
       ],
       "run_at": "document_idle"
     }
   ],
   "action": {
-    "default_popup": "popup/popup.html",
+    "default_popup": "src/popup/popup.html",
+    "default_title": "__MSG_extName__",
     "default_icon": {
-      "128": "assets/logo.png"
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png"
     }
   }
 }
