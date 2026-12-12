@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crunchyroll Utilities - Options</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+</head>
+<body class="cr-popup-body">
+  <div class="cr-popup-container">
+    <div class="cr-menu-header">
+      <h3>⚙️ Paramètres Avancés</h3>
+    </div>
+
+    <div style="font-size: 13px; color: #ddd; margin-bottom: 8px;"><b>☁️ Cloud Sync (SQL Supabase)</b></div>
+    <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
+      <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
+        <label style="font-size: 12px; color:#aaa;">URL Supabase</label>
+      </div>
+      <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
+        <input type="text" class="cr-input-full" id="cr-supa-url" style="width:100%;" placeholder="https://xxx.supabase.co">
+      </div>
+    </div>
+
+    <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
+      <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
+        <label style="font-size: 12px; color:#aaa;">Clé API (anon/public)</label>
+      </div>
+      <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
+        <input type="password" class="cr-input-full" id="cr-supa-key" placeholder="eyJhbGciOiJIUzI1Ni...">
+      </div>
+    </div>
+
+    <hr style="border-color: rgba(255,255,255,0.05); margin: 15px 0;">
+
+    <div style="font-size: 13px; color: #ddd; margin-bottom: 8px;"><b>⏱️ Interface</b></div>
+    <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
+      <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
+        <label id="lbl-countdown" style="font-size: 12px; color:#aaa;">Durée du compte à rebours (s) :</label>
+        <div class="cr-hk-time-wrapper" title="Durée (secondes)">
+          <input type="number" id="cr-countdown-sec" class="cr-hk-time-input" value="3" min="1" max="15">
+          <span class="cr-hk-time-label">s</span>
+        </div>
+      </div>
+    </div>
+
+    <hr style="border-color: rgba(255,255,255,0.05); margin: 15px 0;">
+
+    <div id="cr-hotkeys-container"></div>
+
+    <button class="cr-btn-save" id="cr-save-keys" style="margin-top: 15px;">Sauvegarder</button>
+    <div class="cr-sync-status" id="cr-sync-text" style="margin-top: 10px;"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Crunchyroll Utilities",
+  "version": "8.7.8",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6RW5lGhT0GTHxEzUKubrCOBr4T5lL3WZFzl/JMgpH+YFoQb+4sH6nX3nWigOK7Zq8L4lWXSOVccYGlsgy6Y/Dk35Lj3P9orLL9F9tos7LjlZhxtDj3h8WAejWa1bVEIKGob9PJI+crPZU88ZsHSegj1m67TFXNFnEmgFmcA4+Ye08eLpueVueSn+h1t6QnW0UN0yQLqTWRoEN5vE+/jdgexQb44uz8owJ0SvN8nkNTeohQgyn8PEm/Qk/RrnDD6oS5YCyXhOmuyV8k76f5ktCQ1VYDxeRdrkxat4vF8fGLK9wo52LQjh8MTIHwB2FIFQ4B2XLjiQGdknYvYXgNTN1QIDAQAB",
+  "description": "Couteau suisse Crunchyroll : Auto-skip (Intro/Outro/Recap/Preview), synchronisation cloud Supabase et raccourcis clavier.",
+  "author": "Symswag",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*.crunchyroll.com/*",
+    "https://*.supabase.co/*"
+  ],
+    "icons": {
+    "128": "assets/logo.png"
+  },
+  "background": {
+    "service_worker": "background/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.crunchyroll.com/*"
+      ],
+      "css": [
+        "styles/styles.css"
+      ],
+      "js": [
+        "scripts/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "128": "assets/logo.png"
+    }
+  }
+}

@@ -1,20 +1,8 @@
-// ==UserScript==
-// @name         Crunchyroll Utilities
-// @namespace    http://tampermonkey.net/
-// @version      8.7.8
-// @description  Couteau suisse Crunchyroll
-// @author       Symswag
-// @match        *://*.crunchyroll.com/*
-// @icon         https://www.google.com/s2/favicons?sz=64&domain=crunchyroll.com
-// @grant        GM_setValue
-// @grant        GM_getValue
-// @grant        GM_listValues
-// @grant        GM_addStyle
-// @grant        GM_xmlhttpRequest
-// @connect      supabase.co
-// ==/UserScript==
+// =====================================================================
+// Crunchyroll Utilities - Content Script (content.js)
+// =====================================================================
 
-(function() {
+(function () {
     'use strict';
 
     // =====================================================================
@@ -101,241 +89,118 @@
     const t = (key) => i18n[userLang][key] || i18n['en'][key];
 
     // =====================================================================
-    // ⚙️ LOGIQUE PRINCIPALE & SAUVEGARDES
+    // ⚙️ CACHE SYNCHRONE ET SYNCHRONISATION STORAGE
     // =====================================================================
-
     const INTRO_OUTRO_LENGTH = 90;
     let videoElement = null;
     let playerContainer = null;
     let currentEpisodeId = null;
 
-    let skipTypesEnabled = GM_getValue('cr_skip_types', { intro: true, outro: true, recap: true, preview: true });
-    let countdownDuration = GM_getValue('cr_countdown_sec', 3);
-
-    let hotkeysConfig = GM_getValue('cr_hotkeys_multi', {
+    let skipTypesEnabled = { intro: true, outro: true, recap: true, preview: true };
+    let countdownDuration = 3;
+    let hotkeysConfig = {
         forward: [{ key: 'KeyS', time: 85 }],
-        backward: [{ key: 'KeyQ', time: 85 }]
-    });
-
-    if (!hotkeysConfig.openIntro) hotkeysConfig.openIntro = { key: 'KeyI' };
-    if (!hotkeysConfig.openOutro) hotkeysConfig.openOutro = { key: 'KeyO' };
-    if (!hotkeysConfig.addAuto) hotkeysConfig.addAuto = { key: 'KeyU' };
-    if (!hotkeysConfig.openMenu) hotkeysConfig.openMenu = { key: 'KeyM' };
-    if (!hotkeysConfig.togglePlay) hotkeysConfig.togglePlay = { key: 'Space' };
-    if (!hotkeysConfig.toggleFullscreen) hotkeysConfig.toggleFullscreen = { key: 'KeyF' };
-    if (!hotkeysConfig.reloadStream) hotkeysConfig.reloadStream = { key: 'KeyR' };
+        backward: [{ key: 'KeyQ', time: 85 }],
+        openIntro: { key: 'KeyI' },
+        openOutro: { key: 'KeyO' },
+        addAuto: { key: 'KeyU' },
+        openMenu: { key: 'KeyM' },
+        togglePlay: { key: 'Space' },
+        toggleFullscreen: { key: 'KeyF' },
+        reloadStream: { key: 'KeyR' }
+    };
+    let localData = {};
+    let supaUrl = '';
+    let supaKey = '';
 
     let isSkipping = false;
     let hasAutoFilled = false;
     let autoFillTimer = null;
-    let localData = GM_getValue('cr_sync_data', {});
 
-    const formatKeyDisplay = (code) => {
-        if (!code || code === 'UNASSIGNED') return t('unassigned');
-        return code.replace(/^(Key|Digit)/, '');
-    };
+    // Chargement initial du stockage local Chrome
+    chrome.storage.local.get([
+        'cr_skip_types',
+        'cr_countdown_sec',
+        'cr_hotkeys_multi',
+        'cr_supa_url',
+        'cr_supa_key'
+    ], (res) => {
+        if (res.cr_skip_types) skipTypesEnabled = res.cr_skip_types;
+        if (res.cr_countdown_sec) countdownDuration = res.cr_countdown_sec;
+        if (res.cr_hotkeys_multi) hotkeysConfig = Object.assign(hotkeysConfig, res.cr_hotkeys_multi);
+        if (res.cr_supa_url) supaUrl = res.cr_supa_url;
+        if (res.cr_supa_key) supaKey = res.cr_supa_key;
+    });
 
-    GM_addStyle(`
-        #cr-skip-menu, #cr-config-menu {
-            position: absolute; bottom: 85px; right: 15px; z-index: 2147483647;
-            background: rgba(14, 15, 18, 0.95); color: #fff; padding: 18px;
-            border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
-            width: 300px; font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.7); display: none; backdrop-filter: blur(5px);
-            max-height: 60vh;
-            overflow-y: auto;
-            overflow-x: hidden;
-            overscroll-behavior: contain;
+    // Écoute des mises à jour faites depuis le Popup d'extension
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'local') {
+            if (changes.cr_skip_types) skipTypesEnabled = changes.cr_skip_types.newValue;
+            if (changes.cr_countdown_sec) countdownDuration = changes.cr_countdown_sec.newValue;
+            if (changes.cr_hotkeys_multi) hotkeysConfig = changes.cr_hotkeys_multi.newValue;
+            if (changes.cr_supa_url) supaUrl = changes.cr_supa_url.newValue || '';
+            if (changes.cr_supa_key) supaKey = changes.cr_supa_key.newValue || '';
         }
+    });
 
-        #cr-skip-menu::-webkit-scrollbar, #cr-config-menu::-webkit-scrollbar { width: 6px; }
-        #cr-skip-menu::-webkit-scrollbar-track, #cr-config-menu::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
-        #cr-skip-menu::-webkit-scrollbar-thumb, #cr-config-menu::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
-        #cr-skip-menu::-webkit-scrollbar-thumb:hover, #cr-config-menu::-webkit-scrollbar-thumb:hover { background: rgba(244,117,33,0.6); }
-
-        .cr-menu-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
-        .cr-menu-header h3 { margin: 0; color: #f47521; font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
-        .cr-header-actions { display: flex; gap: 12px; align-items: center; }
-        .cr-icon-btn { background: transparent; color: #aaa; border: none; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; transition: color 0.2s; }
-        .cr-icon-btn:hover { color: #fff; }
-        #cr-close-menu, #cr-close-config { font-size: 18px; line-height: 1; }
-        .cr-row { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
-        .cr-row label { color: #ddd; display: flex; align-items: center; gap: 8px; cursor: pointer; }
-        .cr-input-group { display: flex; align-items: center; gap: 3px; }
-        .cr-row input[type="text"], .cr-row input[type="number"] { width: 75px; background: #2a2c33; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 4px; text-align: center; font-family: monospace; }
-        .cr-row input[type="text"]:focus, .cr-row input[type="number"]:focus { border-color: #f47521; outline: none; }
-        .cr-row select { background: #2a2c33; color: #fff; border: 1px solid #444; padding: 6px; border-radius: 4px; width: 100px; cursor: pointer; }
-        .cr-btn-time { background: transparent; color: #f47521; border: 1px solid rgba(244,117,33,0.3); padding: 5px 6px; cursor: pointer; border-radius: 4px; font-size: 13px; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
-        .cr-btn-time:hover { background: rgba(244,117,33,0.1); border-color: rgba(244,117,33,0.6); }
-        .cr-btn-time svg { width: 16px; height: 16px; }
-        .cr-btn-save { background: #f47521; color: white; border: none; width: 100%; padding: 10px; margin-top: 10px; font-weight: bold; cursor: pointer; border-radius: 4px; text-transform: uppercase; font-size: 13px; transition: background 0.2s; }
-        .cr-btn-save:hover { background: #df6210; }
-        .cr-input-full { background: #1e1f23; color: #aaa; border: 1px solid #333; padding: 8px; border-radius: 4px; width: 100%; font-family: monospace; font-size: 12px; margin-bottom: 8px; box-sizing: border-box; }
-        .cr-input-full:focus { border-color: #f47521; outline: none; color: #fff;}
-        #cr-saved-list { margin-top: 15px; font-size: 13px; }
-        .cr-saved-title { margin-bottom: 8px; color:#888; font-style: italic; }
-        .cr-saved-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 8px; margin-bottom: 6px; border-radius: 4px; border: 1px solid transparent; }
-        .cr-saved-item:hover { border-color: rgba(255,255,255,0.1); }
-        .cr-saved-item b { color: #f47521; }
-        .cr-saved-item button { background: rgba(217, 83, 79, 0.1); border: 1px solid rgba(217, 83, 79, 0.3); color: #d9534f; border-radius: 4px; cursor: pointer; padding: 4px 8px; font-size: 11px; transition: all 0.2s; }
-        .cr-saved-item button:hover { background: rgba(217, 83, 79, 0.2); border-color: rgba(217, 83, 79, 0.5); }
-        .cr-types-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 12px; }
-        .cr-types-grid label { background: rgba(255,255,255,0.05); padding: 4px 8px; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
-        .cr-types-grid label:hover { background: rgba(255,255,255,0.1); }
-        .cr-types-grid input { margin-right: 5px; cursor: pointer; accent-color: #f47521; }
-        #cr-progress-overlay { position: absolute; left: 0; width: 100%; top: 50%; transform: translateY(-50%); height: 4px; pointer-events: none; z-index: auto; }
-        .cr-highlight { position: absolute; height: 100%; opacity: 0.9; border-radius: 2px; }
-        .cr-hl-intro { background-color: #28a745; }
-        .cr-hl-outro { background-color: #dc3545; }
-        .cr-hl-recap { background-color: #ffc107; }
-        .cr-hl-preview { background-color: #007bff; }
-        #cr-skip-btn:hover svg { fill: #f47521; }
-        .cr-sync-status { font-size: 10px; text-align: center; margin-top: 10px; opacity: 0.5; color: #aaa; }
-
-        .cr-hk-btn { font-weight: bold; background: rgba(244,117,33,0.1); color: #fff; width: 85px !important; }
-        .cr-hk-btn.capturing { background: #dc3545; color: #fff; border-color: #dc3545; animation: pulse 1s infinite; }
-        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
-        .cr-add-hk:hover { color: #fff !important; }
-        .cr-hk-row { display: flex; justify-content: space-between; background: rgba(255,255,255,0.02); padding: 5px; border-radius: 4px; margin-bottom: 4px; align-items: center; }
-
-        .cr-hk-time-wrapper { display: flex; align-items: center; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; transition: all 0.2s; }
-        .cr-hk-time-wrapper:focus-within { border-color: #f47521; box-shadow: 0 0 5px rgba(244,117,33,0.2); }
-        .cr-hk-time-input { width: 35px !important; background: transparent !important; color: #f47521 !important; border: none !important; padding: 4px 0 4px 6px !important; text-align: right; font-weight: bold; font-family: "Segoe UI", sans-serif; font-size: 13px; -moz-appearance: textfield; outline: none; }
-        .cr-hk-time-input::-webkit-outer-spin-button, .cr-hk-time-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-        .cr-hk-time-label { color: #666; font-size: 11px; padding: 0 6px 0 2px; font-weight: bold; user-select: none; }
-
-        /* COMPTE À REBOURS - SANS FLOU ET Z-INDEX MODIFIÉ */
-        #cr-countdown-overlay {
-            position: absolute;
-            bottom: 110px;
-            left: 35px;
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background: rgba(14, 15, 18, 0.95);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1001;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.6);
-            opacity: 0;
-            visibility: hidden;
-            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
-            transform: scale(0.8);
-            pointer-events: none;
-        }
-        #cr-countdown-overlay.cr-show {
-            opacity: 1;
-            visibility: visible;
-            transform: scale(1);
-        }
-        .cr-spinner {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            transform: rotate(-90deg);
-        }
-        .cr-spinner-bg {
-            fill: none;
-            stroke: rgba(255,255,255,0.1);
-            stroke-width: 4;
-        }
-        .cr-spinner-progress {
-            fill: none;
-            stroke: #f47521;
-            stroke-width: 4;
-            stroke-linecap: round;
-            stroke-dasharray: 126;
-            stroke-dashoffset: 0;
-            transition: stroke-dashoffset 0.3s linear;
-        }
-        #cr-countdown-number {
-            color: #f47521;
-            font-size: 22px;
-            font-weight: bold;
-            font-family: "Segoe UI", Roboto, sans-serif;
-            z-index: 2;
-            background: transparent !important;
-            box-shadow: none !important;
-            border: none !important;
-        }
-    `);
-
-    // =====================================================================
-    // 🌐 CLOUD & UTILITAIRES DE TEMPS (SUPABASE SQL)
-    // =====================================================================
-
-    function getSupaUrl() {
-        return GM_getValue('cr_supa_url', '').replace(/\/$/, '');
+    function saveStorage(key, value) {
+        chrome.storage.local.set({ [key]: value });
     }
 
-    function getSupaHeaders(isUpsert = false) {
-        const apiKey = GM_getValue('cr_supa_key', '');
-        const headers = {
-            "apikey": apiKey,
-            "Authorization": `Bearer ${apiKey}`,
-            "Content-Type": "application/json"
-        };
-        if (isUpsert) {
-            headers["Prefer"] = "resolution=merge-duplicates";
-        }
-        return headers;
+    function getSupaUrlFormatted() {
+        return supaUrl ? supaUrl.replace(/\/$/, '') : '';
     }
 
+    // =====================================================================
+    // 🌐 REQUÊTES SUPABASE (VIA BACKGROUND SERVICE WORKER)
+    // =====================================================================
     function checkSupaConnection() {
         const statusEl = document.getElementById('cr-sync-text');
-        if (!getSupaUrl() || !GM_getValue('cr_supa_key', '')) {
+        const formattedUrl = getSupaUrlFormatted();
+        if (!formattedUrl || !supaKey) {
             if (statusEl) statusEl.innerText = t('errMissing');
             return;
         }
         if (statusEl) statusEl.innerText = t('cloudCheck');
 
-        GM_xmlhttpRequest({
-            method: "GET",
-            url: `${getSupaUrl()}/rest/v1/episode_skips?limit=1`,
-            headers: getSupaHeaders(),
-            onload: (res) => {
-                if (res.status === 200) {
-                    if (statusEl) statusEl.innerText = t('cloudOk');
-                    fetchCurrentEpisodeFromCloud(currentEpisodeId);
-                } else {
-                    if (statusEl) statusEl.innerText = t('errConn');
-                }
-            },
-            onerror: () => {
+        chrome.runtime.sendMessage({
+            action: 'SUPABASE_REQUEST',
+            method: 'GET',
+            url: `${formattedUrl}/rest/v1/episode_skips?limit=1`,
+            apiKey: supaKey
+        }, (res) => {
+            if (res && res.success) {
+                if (statusEl) statusEl.innerText = t('cloudOk');
+                fetchCurrentEpisodeFromCloud(currentEpisodeId);
+            } else {
                 if (statusEl) statusEl.innerText = t('errConn');
             }
         });
     }
 
     function fetchCurrentEpisodeFromCloud(episodeId) {
-        if (!episodeId || !getSupaUrl() || !GM_getValue('cr_supa_key', '')) return;
+        const formattedUrl = getSupaUrlFormatted();
+        if (!episodeId || !formattedUrl || !supaKey) return;
 
         const statusEl = document.getElementById('cr-sync-text');
         if (statusEl) statusEl.innerText = t('cloudCheck');
 
-        GM_xmlhttpRequest({
-            method: "GET",
-            url: `${getSupaUrl()}/rest/v1/episode_skips?episode_id=eq.${episodeId}`,
-            headers: getSupaHeaders(),
-            onload: (res) => {
-                if (res.status === 200) {
-                    try {
-                        const records = JSON.parse(res.responseText);
-                        localData[episodeId] = {};
-                        records.forEach(row => {
-                            localData[episodeId][row.skip_type] = { start: row.start_time, end: row.end_time };
-                        });
-                        GM_setValue('cr_sync_data', localData);
-                        updateMenuList();
-                        drawHighlights();
-                        if (statusEl) {
-                            statusEl.innerText = t('cloudOk');
-                            setTimeout(() => { if (statusEl.innerText === t('cloudOk')) statusEl.innerText = ""; }, 3000);
-                        }
-                    } catch (e) {
-                        console.error("Erreur parsing Supabase", e);
-                    }
+        chrome.runtime.sendMessage({
+            action: 'SUPABASE_REQUEST',
+            method: 'GET',
+            url: `${formattedUrl}/rest/v1/episode_skips?episode_id=eq.${episodeId}`,
+            apiKey: supaKey
+        }, (res) => {
+            if (res && res.success && Array.isArray(res.data)) {
+                localData[episodeId] = {};
+                res.data.forEach(row => {
+                    localData[episodeId][row.skip_type] = { start: row.start_time, end: row.end_time };
+                });
+                updateMenuList();
+                drawHighlights();
+                if (statusEl) {
+                    statusEl.innerText = t('cloudOk');
+                    setTimeout(() => { if (statusEl.innerText === t('cloudOk')) statusEl.innerText = ""; }, 3000);
                 }
             }
         });
@@ -364,8 +229,6 @@
         return match ? match[1] : null;
     }
 
-    
-
     // =====================================================================
     // ⏭️ MOTEUR DE SKIP & RACCOURCIS
     // =====================================================================
@@ -389,7 +252,7 @@
 
     let isPausedByUser = false;
     let firstAnimationFrame = true;
-    let countdownStartVideoTime = 0; 
+    let countdownStartVideoTime = 0;
     let countdownInitialNumber = 0;
 
     function handleTimeUpdate() {
@@ -399,9 +262,6 @@
         const currentTime = videoElement.currentTime;
         const duration = videoElement.duration;
 
-        // ------------------------------------------------------------
-        // Gestion des segments actifs
-        // ------------------------------------------------------------
         const activeSegments = [];
         for (const [type, segment] of Object.entries(data)) {
             if (skipTypesEnabled[type]) {
@@ -409,9 +269,6 @@
             }
         }
 
-        // ------------------------------------------------------------
-        // Gestion du compte à rebours avant le skip
-        // ------------------------------------------------------------
         const COUNTDOWN_SEC = countdownDuration;
         const totalLength = 126;
         const countdownEl = document.getElementById('cr-countdown-overlay');
@@ -435,33 +292,29 @@
                 const progressEl = countdownEl.querySelector('.cr-spinner-progress');
                 if (progressEl) {
                     if (firstAnimationFrame) {
-                        console.log("Starting countdown animation");
                         firstAnimationFrame = false;
-                        
                         countdownStartVideoTime = currentTime;
                         countdownInitialNumber = Math.ceil(exactRemaining);
 
                         progressEl.style.transition = 'none';
                         progressEl.style.strokeDashoffset = 0;
-                        progressEl.getBoundingClientRect(); // Force reflow
+                        progressEl.getBoundingClientRect();
                         progressEl.style.transition = `stroke-dashoffset ${COUNTDOWN_SEC}s linear`;
                         progressEl.style.strokeDashoffset = totalLength;
                     } else if (isPausedByUser) {
-                        console.log("Resuming countdown animation");
                         isPausedByUser = false;
                         const elapsed = COUNTDOWN_SEC - exactRemaining;
                         const newOffset = (elapsed / COUNTDOWN_SEC) * totalLength;
-                        
+
                         progressEl.style.transition = 'none';
                         progressEl.style.strokeDashoffset = newOffset;
-                        progressEl.getBoundingClientRect(); // Force reflow
+                        progressEl.getBoundingClientRect();
                         progressEl.style.transition = `stroke-dashoffset ${exactRemaining}s linear`;
                         progressEl.style.strokeDashoffset = totalLength;
                     }
                 }
 
                 const elapsedVideoTime = currentTime - countdownStartVideoTime;
-                
                 if (elapsedVideoTime < 0 || elapsedVideoTime > COUNTDOWN_SEC) {
                     countdownStartVideoTime = currentTime;
                     countdownInitialNumber = Math.ceil(exactRemaining);
@@ -485,9 +338,6 @@
             firstAnimationFrame = true;
         }
 
-        // ------------------------------------------------------------
-        // Gestion du skip automatique
-        // ------------------------------------------------------------
         const currentSegment = activeSegments.find(seg => currentTime >= seg.start && currentTime < seg.end - 0.5);
         if (currentSegment) {
             let targetTime = currentSegment.end;
@@ -517,14 +367,10 @@
 
     function toggleMainMenu() {
         const menu = document.getElementById('cr-skip-menu');
-        const configMenu = document.getElementById('cr-config-menu');
-        if (!menu || !configMenu) return;
+        if (!menu) return;
 
-        const isAnyMenuOpen = menu.style.display === 'block' || configMenu.style.display === 'block';
-
-        if (isAnyMenuOpen) {
+        if (menu.style.display === 'block') {
             menu.style.display = 'none';
-            configMenu.style.display = 'none';
         } else {
             menu.style.display = 'block';
             if (videoElement && !hasAutoFilled) {
@@ -577,7 +423,7 @@
     }
 
     window.addEventListener('keydown', (e) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.className == "ms-shadow"){
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.className === "ms-shadow") {
             e.stopImmediatePropagation();
             return;
         }
@@ -585,8 +431,7 @@
         if (e.target.tagName === 'BUTTON') return;
 
         if (e.code === hotkeysConfig.togglePlay.key) {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             if (videoElement.paused) videoElement.play();
             else videoElement.pause();
             return;
@@ -596,9 +441,9 @@
             e.preventDefault(); e.stopPropagation();
 
             const nativeFullscreenBtn = document.querySelector('[data-testid="fullscreen-button"]') ||
-                                        document.querySelector('[data-testid="exit-fullscreen-button"]') ||
-                                        document.querySelector('[aria-label="Fullscreen"]') ||
-                                        document.querySelector('[aria-label="Exit Fullscreen"]');
+                document.querySelector('[data-testid="exit-fullscreen-button"]') ||
+                document.querySelector('[aria-label="Fullscreen"]') ||
+                document.querySelector('[aria-label="Exit Fullscreen"]');
 
             if (nativeFullscreenBtn) {
                 nativeFullscreenBtn.click();
@@ -624,7 +469,7 @@
             if (videoElement.duration) {
                 const ratio = videoElement.currentTime / videoElement.duration;
                 if (ratio > 0.95) {
-                    openQuickMenu('preview')
+                    openQuickMenu('preview');
                 } else {
                     const type = (videoElement.currentTime < videoElement.duration / 2) ? 'intro' : 'outro';
                     openQuickMenu(type);
@@ -706,154 +551,8 @@
     const CR_END_SVG = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>`;
 
     // =====================================================================
-    // 🖥️ INTERFACE UTILISATEUR
+    // 🖥️ INTERFACE UTILISATEUR & ÉVÉNEMENTS DOM
     // =====================================================================
-    function renderHotkeysSettings() {
-        const container = document.getElementById('cr-hotkeys-container');
-        if (!container) return;
-
-        let html = `<div style="font-size: 13px; color: #ddd; margin-bottom: 12px;"><b>${t('hotkeysTitle')}</b></div>`;
-
-        html += `
-        <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('togglePlay')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="togglePlay" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.togglePlay.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('toggleFullscreen')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="toggleFullscreen" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.toggleFullscreen.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('reloadStream')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="reloadStream" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.reloadStream.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('openMenu')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="openMenu" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.openMenu.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px; color:#f47521;"><b>${t('addAuto')}</b></label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="addAuto" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.addAuto.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('addIntro')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="openIntro" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.openIntro.key)}</button>
-            </div>
-            <div class="cr-hk-row" style="margin-bottom: 4px; background: transparent;">
-                <label style="color:#aaa; font-size:12px;">${t('addOutro')}</label>
-                <button class="cr-btn-time cr-hk-btn cr-hk-single" data-action="openOutro" title="Modifier la touche">${formatKeyDisplay(hotkeysConfig.openOutro.key)}</button>
-            </div>
-        </div>`;
-
-        const renderDirection = (dir, label) => {
-            let dirHtml = `<div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                    <span style="color:#aaa; font-size:12px;">${label}</span>
-                    <button class="cr-icon-btn cr-add-hk" data-dir="${dir}" title="Ajouter" style="color:#f47521; font-size:18px;">+</button>
-                </div>`;
-
-            hotkeysConfig[dir].forEach((hk, index) => {
-                dirHtml += `
-                <div class="cr-hk-row">
-                    <div class="cr-input-group" style="width:100%; justify-content: space-between;">
-                        <div class="cr-hk-time-wrapper" title="Durée (secondes)">
-                            <input type="number" class="cr-hk-time-input" data-dir="${dir}" data-idx="${index}" value="${hk.time}" min="1">
-                            <span class="cr-hk-time-label">s</span>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:5px;">
-                            <button class="cr-btn-time cr-hk-btn cr-hk-array" data-dir="${dir}" data-idx="${index}" title="Modifier la touche">${formatKeyDisplay(hk.key)}</button>
-                            <button class="cr-icon-btn cr-del-hk" data-dir="${dir}" data-idx="${index}" style="color:#dc3545; font-size:14px; margin-left:2px;" title="Supprimer">✖</button>
-                        </div>
-                    </div>
-                </div>`;
-            });
-            dirHtml += `</div>`;
-            return dirHtml;
-        };
-
-        html += renderDirection('forward', t('forward'));
-        html += renderDirection('backward', t('backward'));
-
-        container.innerHTML = html;
-        attachHotkeysDOMListeners();
-    }
-
-    function attachHotkeysDOMListeners() {
-        document.querySelectorAll('.cr-hk-time-input').forEach(input => {
-            input.addEventListener('change', (e) => {
-                const dir = e.target.dataset.dir;
-                const idx = parseInt(e.target.dataset.idx);
-                let val = parseInt(e.target.value) || 0;
-                if (val < 1) val = 1; e.target.value = val;
-                hotkeysConfig[dir][idx].time = val;
-                GM_setValue('cr_hotkeys_multi', hotkeysConfig);
-            });
-        });
-
-        document.querySelectorAll('.cr-del-hk').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                const dir = e.target.dataset.dir;
-                const idx = parseInt(e.target.dataset.idx);
-                hotkeysConfig[dir].splice(idx, 1);
-                GM_setValue('cr_hotkeys_multi', hotkeysConfig);
-                renderHotkeysSettings();
-            });
-        });
-
-        document.querySelectorAll('.cr-add-hk').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                e.preventDefault();
-                const dir = e.target.dataset.dir;
-                hotkeysConfig[dir].push({ key: 'UNASSIGNED', time: 10 });
-                GM_setValue('cr_hotkeys_multi', hotkeysConfig);
-                renderHotkeysSettings();
-            });
-        });
-
-        document.querySelectorAll('.cr-hk-btn').forEach(btn => {
-            btn.addEventListener('click', function(e) {
-                e.preventDefault();
-
-                if (this.classList.contains('capturing')) return;
-
-                document.querySelectorAll('.cr-hk-btn').forEach(b => {
-                    b.classList.remove('capturing');
-                    if (b.classList.contains('cr-hk-single')) {
-                        b.innerText = formatKeyDisplay(hotkeysConfig[b.dataset.action].key);
-                    } else {
-                        b.innerText = formatKeyDisplay(hotkeysConfig[b.dataset.dir][b.dataset.idx].key);
-                    }
-                });
-
-                this.classList.add('capturing');
-                this.innerText = t('pressKey');
-
-                const captureKey = (evt) => {
-                    evt.preventDefault();
-                    evt.stopPropagation();
-
-                    if (this.classList.contains('cr-hk-single')) {
-                        const action = this.dataset.action;
-                        hotkeysConfig[action].key = evt.code;
-                    } else {
-                        const dir = this.dataset.dir;
-                        const idx = parseInt(this.dataset.idx);
-                        hotkeysConfig[dir][idx].key = evt.code;
-                    }
-
-                    GM_setValue('cr_hotkeys_multi', hotkeysConfig);
-                    this.innerText = formatKeyDisplay(evt.code);
-                    this.classList.remove('capturing');
-
-                    window.removeEventListener('keydown', captureKey, true);
-                };
-
-                setTimeout(() => window.addEventListener('keydown', captureKey, true), 100);
-            });
-        });
-    }
 
     function initMenuAndButton() {
         videoElement = document.querySelector('video');
@@ -901,7 +600,6 @@
                 <div class="cr-menu-header">
                     <h3>⚙️ CR Utilities</h3>
                     <div class="cr-header-actions">
-                        <button class="cr-icon-btn" id="cr-open-config" title="Settings">${CR_GEAR_SVG_MINI}</button>
                         <button class="cr-icon-btn" id="cr-close-menu">✖</button>
                     </div>
                 </div>
@@ -948,97 +646,11 @@
             document.querySelectorAll('.cr-cb-type').forEach(cb => {
                 cb.onchange = (e) => {
                     skipTypesEnabled[e.target.value] = e.target.checked;
-                    GM_setValue('cr_skip_types', skipTypesEnabled);
+                    saveStorage('cr_skip_types', skipTypesEnabled);
                 };
             });
-
-            const configMenu = document.createElement('div');
-            configMenu.id = 'cr-config-menu';
-            configMenu.innerHTML = `
-                <div class="cr-menu-header">
-                    <h3>${t('configTitle')}</h3>
-                    <div class="cr-header-actions">
-                        <button class="cr-icon-btn" id="cr-close-config">✖</button>
-                    </div>
-                </div>
-
-                <div style="font-size: 13px; color: #ddd; margin-bottom: 8px;"><b>☁️ Cloud Sync (SQL Supabase)</b></div>
-                <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
-                    <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
-                        <label style="font-size: 12px; color:#aaa;">URL Supabase</label>
-                    </div>
-                    <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
-                        <input type="text" class="cr-input-full" id="cr-supa-url" style="width:100%;" placeholder="https://xxx.supabase.co" value="${GM_getValue('cr_supa_url', '')}">
-                    </div>
-                </div>
-
-                <div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
-                    <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
-                        <label style="font-size: 12px; color:#aaa; ">Clé API (anon/public)</label>
-                    </div>
-                    <div class="cr-row" style="margin-bottom: 4px; background: transparent;">
-                        <input type="password" class="cr-input-full" id="cr-supa-key" placeholder="eyJhbGciOiJIUzI1Ni..." value="${GM_getValue('cr_supa_key', '')}">
-                    </div>
-                </div>
-
-                <hr style="border-color: rgba(255,255,255,0.05); margin: 15px 0;">
-
-                <div style="font-size: 13px; color: #ddd; margin-bottom: 8px;"><b>⏱️ Interface</b></div>
-
-
-<div style="margin-bottom: 15px; border-left: 2px solid #444; padding-left: 8px;">
-<div class="cr-row" style="margin-bottom: 4px; background: transparent;">
-                    <label style="font-size: 12px; color:#aaa;">${t('countdownLength')}</label>
-
-                    <div class="cr-hk-time-wrapper" title="Durée (secondes)">
-                            <input type="number" id="cr-countdown-sec" class="cr-hk-time-input" value="${countdownDuration}" min="1" max="15">
-                            <span class="cr-hk-time-label">s</span>
-                        </div>
-                    </div>
-</div>
-
-                <hr style="border-color: rgba(255,255,255,0.05); margin: 15px 0;">
-
-                <div id="cr-hotkeys-container"></div>
-
-                <button class="cr-btn-save" id="cr-save-keys" style="margin-top: 15px;">${t('saveKeys')}</button>
-            `;
-            playerContainer.appendChild(configMenu);
-            configMenu.addEventListener('mousedown', stop); configMenu.addEventListener('click', stop);
-
-            renderHotkeysSettings();
-
+            
             document.getElementById('cr-close-menu').onclick = () => menu.style.display = 'none';
-            document.getElementById('cr-open-config').onclick = () => {
-                menu.style.display = 'none';
-                configMenu.style.display = 'block';
-            };
-            document.getElementById('cr-close-config').onclick = () => {
-                configMenu.style.display = 'none';
-                menu.style.display = 'block';
-                document.querySelectorAll('.cr-hk-btn').forEach(b => {
-                    b.classList.remove('capturing');
-                    if (b.classList.contains('cr-hk-single')) {
-                        b.innerText = formatKeyDisplay(hotkeysConfig[b.dataset.action].key);
-                    } else {
-                        b.innerText = formatKeyDisplay(hotkeysConfig[b.dataset.dir][b.dataset.idx].key);
-                    }
-                });
-            };
-
-            document.getElementById('cr-save-keys').onclick = () => {
-                GM_setValue('cr_supa_url', document.getElementById('cr-supa-url').value.trim());
-                GM_setValue('cr_supa_key', document.getElementById('cr-supa-key').value.trim());
-
-                // Sauvegarde de la durée du compte à rebours
-                let newDuration = parseInt(document.getElementById('cr-countdown-sec').value, 10);
-                if (isNaN(newDuration) || newDuration < 1) newDuration = 3; // Fallback
-                countdownDuration = newDuration;
-                GM_setValue('cr_countdown_sec', countdownDuration);
-
-                document.getElementById('cr-close-config').click();
-                checkSupaConnection();
-            };
 
             document.getElementById('cr-get-start').onclick = () => {
                 document.getElementById('cr-start-in').value = secondsToTime(videoElement.currentTime);
@@ -1073,7 +685,6 @@
 
                 localData[currentEpisodeId] = localData[currentEpisodeId] || {};
                 localData[currentEpisodeId][type] = { start, end };
-                GM_setValue('cr_sync_data', localData);
 
                 document.getElementById('cr-start-in').value = '';
                 document.getElementById('cr-end-in').value = '';
@@ -1083,9 +694,9 @@
                 updateMenuList();
                 drawHighlights();
 
-                if (getSupaUrl() && GM_getValue('cr_supa_key', '')) {
+                const formattedUrl = getSupaUrlFormatted();
+                if (formattedUrl && supaKey) {
                     status.innerText = t('cloudSend');
-
                     const payload = {
                         episode_id: currentEpisodeId,
                         skip_type: type,
@@ -1093,19 +704,20 @@
                         end_time: end
                     };
 
-                    GM_xmlhttpRequest({
-                        method: "POST",
-                        url: `${getSupaUrl()}/rest/v1/episode_skips`,
-                        headers: getSupaHeaders(true),
-                        data: JSON.stringify(payload),
-                        onload: (res) => {
-                            if (res.status === 201 || res.status === 200 || res.status === 204) {
-                                status.innerText = t('cloudSyncOk');
-                            } else {
-                                status.innerText = t('errConn');
-                            }
-                            setTimeout(() => { if (status && status.innerText === t('cloudSyncOk')) status.innerText = ""; }, 3000);
+                    chrome.runtime.sendMessage({
+                        action: 'SUPABASE_REQUEST',
+                        method: 'POST',
+                        url: `${formattedUrl}/rest/v1/episode_skips`,
+                        apiKey: supaKey,
+                        body: payload,
+                        isUpsert: true
+                    }, (res) => {
+                        if (res && res.success) {
+                            status.innerText = t('cloudSyncOk');
+                        } else {
+                            status.innerText = t('errConn');
                         }
+                        setTimeout(() => { if (status && status.innerText === t('cloudSyncOk')) status.innerText = ""; }, 3000);
                     });
                 }
             };
@@ -1135,10 +747,10 @@
             inner.appendChild(btn); outer.appendChild(inner);
 
             let target = document.querySelector('[data-testid="track-selection-button"]') ||
-                         document.querySelector('[data-testid="playback-speed-button"]') ||
-                         document.querySelector('[data-testid="next-episode-icon"]') ||
-                         document.querySelector('[data-testid="settings-button"]') ||
-                         document.querySelector('[data-testid="audio-and-subtitles-button"]');
+                document.querySelector('[data-testid="playback-speed-button"]') ||
+                document.querySelector('[data-testid="next-episode-icon"]') ||
+                document.querySelector('[data-testid="settings-button"]') ||
+                document.querySelector('[data-testid="audio-and-subtitles-button"]');
 
             if (!target && playerContainer) {
                 const all = Array.from(playerContainer.querySelectorAll('svg')).filter(svg => !svg.closest('#cr-skip-menu, #cr-config-menu, #cr-skip-btn'));
@@ -1173,26 +785,26 @@
             item.innerHTML = `<span><b style="color:${color};">${type.toUpperCase()}</b> ${secondsToTime(data[type].start)} - ${secondsToTime(data[type].end)}</span><button title="${t('delete')}">✖</button>`;
             item.querySelector('button').onclick = () => {
                 delete localData[currentEpisodeId][type];
-                GM_setValue('cr_sync_data', localData);
                 updateMenuList();
                 drawHighlights();
 
-                if (getSupaUrl() && GM_getValue('cr_supa_key', '')) {
+                const formattedUrl = getSupaUrlFormatted();
+                if (formattedUrl && supaKey) {
                     const status = document.getElementById('cr-sync-text');
                     if (status) status.innerText = t('cloudDel');
 
-                    GM_xmlhttpRequest({
-                        method: "DELETE",
-                        url: `${getSupaUrl()}/rest/v1/episode_skips?episode_id=eq.${currentEpisodeId}&skip_type=eq.${type}`,
-                        headers: getSupaHeaders(),
-                        onload: (res) => {
-                            if (res.status === 200 || res.status === 204) {
-                                if (status) status.innerText = t('cloudSyncOk');
-                            } else {
-                                if (status) status.innerText = t('errConn');
-                            }
-                            setTimeout(() => { if (status && status.innerText === t('cloudSyncOk')) status.innerText = ""; }, 3000);
+                    chrome.runtime.sendMessage({
+                        action: 'SUPABASE_REQUEST',
+                        method: 'DELETE',
+                        url: `${formattedUrl}/rest/v1/episode_skips?episode_id=eq.${currentEpisodeId}&skip_type=eq.${type}`,
+                        apiKey: supaKey
+                    }, (res) => {
+                        if (res && res.success) {
+                            if (status) status.innerText = t('cloudSyncOk');
+                        } else {
+                            if (status) status.innerText = t('errConn');
                         }
+                        setTimeout(() => { if (status && status.innerText === t('cloudSyncOk')) status.innerText = ""; }, 3000);
                     });
                 }
             };
@@ -1214,20 +826,75 @@
         }
     }, true);
 
-    setInterval(() => {
+    // ==========================================
+    // GESTIONNAIRE D'ÉVÉNEMENTS ET ROUTAGE
+    // ==========================================
+    let lastUrl = "";
+    let playerObserver = null;
+
+    function waitForPlayer(callback) {
+        // Si la vidéo existe déjà dans le DOM
+        const video = document.querySelector('video');
+        if (video) {
+            callback();
+            return;
+        }
+
+        // Sinon, on annule l'ancien observer s'il tournait encore
+        if (playerObserver) playerObserver.disconnect();
+
+        // On observe l'apparition du lecteur dans le DOM
+        playerObserver = new MutationObserver((mutations, observer) => {
+            if (document.querySelector('video')) {
+                observer.disconnect(); // On stoppe l'observation dès qu'on a trouvé la vidéo
+                playerObserver = null;
+                callback();
+            }
+        });
+
+        playerObserver.observe(document.body || document.documentElement, {
+            childList: true,
+            subtree: true
+        });
+    }
+
+    function handleEpisodeChange() {
         const id = getEpisodeId();
         if (!id) {
-            currentEpisodeId = null; videoElement = null; playerContainer = null; return;
+            currentEpisodeId = null;
+            videoElement = null;
+            playerContainer = null;
+            return;
         }
+
         if (id !== currentEpisodeId) {
             currentEpisodeId = id;
             hasAutoFilled = false;
             if (autoFillTimer) { clearTimeout(autoFillTimer); autoFillTimer = null; }
-
             fetchCurrentEpisodeFromCloud(id);
         }
-        initMenuAndButton();
-        if (videoElement) drawHighlights();
-    }, 1000);
 
+        // On attend que la vidéo soit réellement injectée dans le DOM
+        waitForPlayer(() => {
+            initMenuAndButton();
+            if (videoElement) drawHighlights();
+        });
+    }
+
+    function checkUrlChange() {
+        const currentUrl = location.href;
+        if (currentUrl !== lastUrl) {
+            lastUrl = currentUrl;
+            handleEpisodeChange();
+        }
+    }
+
+    // Intercepte les changements de page (navigation SPA)
+    const urlObserver = new MutationObserver(checkUrlChange);
+    urlObserver.observe(document.head || document.documentElement, { subtree: true, childList: true });
+
+    window.addEventListener('popstate', checkUrlChange);
+
+    // Exécution au chargement initial
+    checkUrlChange();
 })();
