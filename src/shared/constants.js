@@ -19,6 +19,22 @@ const CR = Object.freeze({
         supabaseKey: 'cr_supa_key'
     }),
 
+    /**
+     * Connexion « Se connecter avec Supabase » (OAuth de la Management API).
+     * clientId : client ID public de l'app OAuth publiée dans l'organisation Supabase.
+     * tokenProxyUrl : URL de l'Edge Function supabase/functions/oauth-token, qui détient
+     * le client_secret. Si l'un des deux est vide, seul le réglage manuel est proposé.
+     */
+    SUPABASE_OAUTH: Object.freeze({
+        clientId: '0bf816c8-c98e-45a7-b677-d527a18eac98',
+        tokenProxyUrl: 'https://eaxwhdbfkjgnrcnvdlwe.supabase.co/functions/v1/oauth-token',
+        authorizeUrl: 'https://api.supabase.com/v1/oauth/authorize',
+        apiUrl: 'https://api.supabase.com/v1'
+    }),
+
+    /** Clé chrome.storage.session de la connexion OAuth en cours (tokens temporaires). */
+    OAUTH_SESSION_KEY: 'cr_oauth_session',
+
     /** Préfixe des enregistrements locaux par épisode. */
     EPISODE_KEY_PREFIX: 'cr_episode:',
 
@@ -60,6 +76,10 @@ const CR = Object.freeze({
         fetchEpisode: 'supabase:fetchEpisode',
         upsertSegment: 'supabase:upsertSegment',
         deleteSegment: 'supabase:deleteSegment',
-        testConnection: 'supabase:testConnection'
+        testConnection: 'supabase:testConnection',
+        oauthStart: 'oauth:start',
+        oauthStatus: 'oauth:status',
+        oauthSelect: 'oauth:select',
+        oauthCancel: 'oauth:cancel'
     })
 });

@@ -9,7 +9,7 @@
     "message": "⚙️ Paramètres"
   },
   "configDesc": {
-    "message": "Entrez vos identifiants Supabase pour synchroniser vos skips entre vos appareils. Sans eux, les skips sont stockés uniquement dans ce navigateur."
+    "message": "Connectez votre compte Supabase pour synchroniser vos skips entre vos appareils. Sans lui, les skips sont stockés uniquement dans ce navigateur."
   },
   "cloudSection": {
     "message": "☁️ Synchro cloud (Supabase)"
@@ -18,7 +18,7 @@
     "message": "URL Supabase"
   },
   "supabaseKey": {
-    "message": "Clé API (anon / public)"
+    "message": "Clé API (publishable / anon)"
   },
   "interfaceSection": {
     "message": "⏱️ Interface"
@@ -160,5 +160,83 @@
   },
   "errEndBeforeStart": {
     "message": "⚠️ La fin doit être après le début"
+  },
+  "cancel": {
+    "message": "Annuler"
+  },
+  "manualSetup": {
+    "message": "Configuration manuelle (URL et clé API)"
+  },
+  "cloudConnect": {
+    "message": "🔗 Se connecter avec Supabase"
+  },
+  "cloudConnecting": {
+    "message": "⏳ En attente de l'autorisation Supabase..."
+  },
+  "cloudChooseProject": {
+    "message": "Projet à utiliser :"
+  },
+  "cloudUseProject": {
+    "message": "Utiliser ce projet"
+  },
+  "cloudProjectPaused": {
+    "message": "en pause"
+  },
+  "cloudSettingUp": {
+    "message": "⏳ Configuration du projet..."
+  },
+  "cloudCancelling": {
+    "message": "⏳ Annulation..."
+  },
+  "cloudConnectedTo": {
+    "message": "✅ Connecté à $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "abcd.supabase.co"
+      }
+    }
+  },
+  "cloudConnectedOk": {
+    "message": "✅ Connecté au projet $NAME$, synchro activée",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "Mon projet"
+      }
+    }
+  },
+  "cloudDisconnect": {
+    "message": "Déconnecter"
+  },
+  "cloudDisconnected": {
+    "message": "Déconnecté. Vos segments restent dans ce navigateur."
+  },
+  "cloudConnectError": {
+    "message": "❌ Échec de la connexion : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1",
+        "example": "HTTP 500"
+      }
+    }
+  },
+  "cloudError_access_denied": {
+    "message": "Connexion annulée."
+  },
+  "cloudError_no_project": {
+    "message": "❌ Aucun projet Supabase trouvé. Créez-en un sur supabase.com, puis réessayez."
+  },
+  "cloudError_project_inactive": {
+    "message": "❌ Ce projet est en pause ou indisponible. Relancez-le depuis le tableau de bord Supabase, ou choisissez-en un autre."
+  },
+  "cloudError_no_public_key": {
+    "message": "❌ Aucune clé API publique utilisable n'a été trouvée pour ce projet."
+  },
+  "cloudError_session_expired": {
+    "message": "❌ L'autorisation Supabase a expiré. Cliquez à nouveau sur Se connecter."
+  },
+  "cloudError_not_configured": {
+    "message": "❌ La connexion Supabase n'est pas disponible dans cette version. Utilisez la configuration manuelle."
   }
 }

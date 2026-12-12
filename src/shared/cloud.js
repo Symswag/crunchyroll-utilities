@@ -17,6 +17,12 @@ const Cloud = (() => {
         testConnection: () => call(CR.MESSAGES.testConnection),
         fetchEpisode: (episodeId) => call(CR.MESSAGES.fetchEpisode, { episodeId }),
         upsertSegment: (episodeId, skipType, segment) => call(CR.MESSAGES.upsertSegment, { episodeId, skipType, segment }),
-        deleteSegment: (episodeId, skipType) => call(CR.MESSAGES.deleteSegment, { episodeId, skipType })
+        deleteSegment: (episodeId, skipType) => call(CR.MESSAGES.deleteSegment, { episodeId, skipType }),
+
+        // Connexion OAuth (popup uniquement).
+        oauthStart: () => call(CR.MESSAGES.oauthStart),
+        oauthStatus: () => call(CR.MESSAGES.oauthStatus),
+        oauthSelect: (ref) => call(CR.MESSAGES.oauthSelect, { ref }),
+        oauthCancel: () => call(CR.MESSAGES.oauthCancel)
     };
 })();
