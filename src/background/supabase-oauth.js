@@ -6,6 +6,9 @@
 //               puis liste des projets de l'utilisateur.
 // 2. select() : crée la table episode_skips dans le projet choisi, récupère
 //               sa clé publique, enregistre URL + clé dans les réglages.
+//    create()  : variante de select() qui crée d'abord un nouveau projet
+//               dans une organisation de l'utilisateur, attend qu'il soit
+//               prêt, puis le configure de la même façon.
 //
 // Le token OAuth ne sert qu'à la configuration : il est gardé en mémoire de
 // session (chrome.storage.session) pendant le choix du projet, puis révoqué
@@ -18,6 +21,15 @@ const SupabaseOAuth = (() => {
     const SESSION_KEY = CR.OAUTH_SESSION_KEY;
     const TIMEOUT_MS = 15000;
     const KEEPALIVE_MS = 20000;
+    /** Création d'un projet : intervalle de suivi et délai maximal. */
+    const CREATE_POLL_MS = 5000;
+    const CREATE_TIMEOUT_MS = 10 * 60 * 1000;
+    const NEW_PROJECT_NAME = 'crunchyroll-utilities';
+    /** Statuts d'un projet dont la création a échoué. */
+    const FAILED_STATUSES = new Set(['INIT_FAILED', 'REMOVED']);
+
+    /** Création en cours dans ce service worker (null sinon). */
+    let creationTask = null;
 
     /** Crée ou met à jour la table et ses droits pour la clé publique (idempotent). */
     const SETUP_SQL = `
@@ -104,6 +116,25 @@ notify pgrst, 'reload schema';
     }
 
     const projectUrl = (ref) => `https://${ref}.supabase.co`;
+
+    /** Groupe de régions Supabase le plus proche, d'après le fuseau horaire du navigateur. */
+    function regionGroup(timeZone) {
+        const zone = String(timeZone || '');
+        if (/^(Europe|Africa|Atlantic)\//.test(zone)) return 'emea';
+        if (/^(Asia|Australia|Pacific|Indian)\//.test(zone)) return 'apac';
+        return 'americas';
+    }
+
+    /** Nom libre pour le nouveau projet : crunchyroll-utilities, puis -2, -3... */
+    function uniqueProjectName(projects) {
+        const taken = new Set((projects || []).map((p) => p.name));
+        if (!taken.has(NEW_PROJECT_NAME)) return NEW_PROJECT_NAME;
+        let n = 2;
+        while (taken.has(`${NEW_PROJECT_NAME}-${n}`)) n++;
+        return `${NEW_PROJECT_NAME}-${n}`;
+    }
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     // ---------------------------------------------------------------
     // Réseau
@@ -226,7 +257,8 @@ notify pgrst, 'reload schema';
                 accessToken: tokens.access_token,
                 refreshToken: tokens.refresh_token || null,
                 expiresAt: Date.now() + (Number(tokens.expires_in) || 3600) * 1000,
-                projects: []
+                projects: [],
+                organizations: []
             };
             try {
                 const projects = await api(session.accessToken, 'GET', '/projects');
@@ -235,16 +267,37 @@ notify pgrst, 'reload schema';
                 await endSession(session);
                 throw error;
             }
-            if (!session.projects.length) {
+            // Sans le droit organizations:read, on ne propose simplement pas la création.
+            try {
+                const organizations = await api(session.accessToken, 'GET', '/organizations');
+                session.organizations = (organizations || [])
+                    .filter((o) => o?.slug)
+                    .map(({ slug, name }) => ({ slug, name }));
+            } catch (error) {
+                if (error.code === 'session_expired') {
+                    await endSession(session);
+                    throw error;
+                }
+                console.warn('[CR Utilities] Could not list Supabase organizations:', error);
+            }
+            if (!session.projects.length && !session.organizations.length) {
                 await endSession(session);
                 throw fail('no_project');
             }
             await setSession(session);
-
-            // Un seul projet : pas de choix à faire.
-            if (session.projects.length === 1) return select(session.projects[0].ref);
-            return { phase: 'choose', projects: session.projects };
+            // Toujours proposer le choix, même avec un seul projet : la liste
+            // contient aussi « Créer un nouveau projet ».
+            return chooseState(session);
         });
+    }
+
+    function chooseState(session, error) {
+        return {
+            phase: 'choose',
+            projects: session.projects,
+            organizations: session.organizations || [],
+            ...(error ? { error } : {})
+        };
     }
 
     /** Teste les clés candidates ; la table vient peut-être d'être créée, d'où les essais répétés. */
@@ -264,24 +317,110 @@ notify pgrst, 'reload schema';
         throw lastError;
     }
 
-    async function select(ref) {
+    async function activeSession() {
         const session = await getSession();
         if (!session?.accessToken || Date.now() > session.expiresAt) throw fail('session_expired');
-        const project = session.projects.find((p) => p.ref === ref);
-        if (!project) throw new Error(`Unknown project: ${ref}`);
-        if (project.status !== 'ACTIVE_HEALTHY') throw fail('project_inactive');
+        return session;
+    }
 
-        // En cas d'erreur la session est gardée : l'utilisateur peut choisir un autre projet.
-        const path = `/projects/${encodeURIComponent(ref)}`;
+    /** Crée la table, choisit la clé publique et enregistre URL + clé. */
+    async function setupProject(session, project) {
+        const path = `/projects/${encodeURIComponent(project.ref)}`;
         const keys = publicKeys(await api(session.accessToken, 'GET', `${path}/api-keys`));
         if (!keys.length) throw fail('no_public_key');
         await api(session.accessToken, 'POST', `${path}/database/query`, { query: SETUP_SQL });
 
-        const url = projectUrl(ref);
+        const url = projectUrl(project.ref);
         const key = await findWorkingKey(url, keys);
         await Settings.save({ supabaseUrl: url, supabaseKey: key });
         await endSession(session);
         return { phase: 'connected', projectName: project.name };
+    }
+
+    async function select(ref) {
+        const session = await activeSession();
+        const project = session.projects.find((p) => p.ref === ref);
+        if (!project) throw new Error(`Unknown project: ${ref}`);
+        if (project.status !== 'ACTIVE_HEALTHY') throw fail('project_inactive');
+        // En cas d'erreur la session est gardée : l'utilisateur peut choisir un autre projet.
+        return setupProject(session, project);
+    }
+
+    /** Attend que le nouveau projet soit prêt, puis le configure (réessaie le temps que tout démarre). */
+    async function finishCreation(ref) {
+        const deadline = Date.now() + CREATE_TIMEOUT_MS;
+        let session = await activeSession();
+        const path = `/projects/${encodeURIComponent(ref)}`;
+
+        for (;;) {
+            const project = await api(session.accessToken, 'GET', path);
+            if (FAILED_STATUSES.has(project?.status)) throw fail('project_create_failed');
+            if (project?.status === 'ACTIVE_HEALTHY') break;
+            if (Date.now() > deadline) throw fail('project_create_timeout');
+            await sleep(CREATE_POLL_MS);
+            session = await activeSession();
+        }
+
+        // Juste après le démarrage, la base ou les clés peuvent manquer quelques secondes.
+        const project = { ref, name: session.creating?.name || ref };
+        for (;;) {
+            try {
+                return await setupProject(session, project);
+            } catch (error) {
+                if (error.code === 'session_expired' || Date.now() > deadline) throw error;
+                console.warn('[CR Utilities] New project not ready yet, retrying:', error);
+                await sleep(CREATE_POLL_MS);
+                session = await activeSession();
+            }
+        }
+    }
+
+    /**
+     * Suit une création jusqu'au bout. En cas d'échec, la session est gardée
+     * avec l'erreur, pour que le popup (peut-être fermé entre-temps) l'affiche
+     * et que l'utilisateur puisse choisir un autre projet.
+     */
+    function trackCreation(ref) {
+        creationTask = withKeepAlive(finishCreation(ref))
+            .catch(async (error) => {
+                const session = await getSession();
+                if (session?.accessToken) await setSession({ ...session, creating: null, notice: error.message });
+                throw error;
+            })
+            .finally(() => {
+                creationTask = null;
+            });
+        return creationTask;
+    }
+
+    async function create(organizationSlug) {
+        if (creationTask) return creationTask;
+        const session = await activeSession();
+        const organization = (session.organizations || []).find((o) => o.slug === organizationSlug);
+        if (!organization) throw new Error(`Unknown organization: ${organizationSlug}`);
+
+        const name = uniqueProjectName(session.projects);
+        const created = await api(session.accessToken, 'POST', '/projects', {
+            name,
+            organization_slug: organization.slug,
+            // Mot de passe Postgres aléatoire : l'extension n'en a pas besoin (le SQL passe
+            // par la Management API). L'utilisateur peut le réinitialiser depuis Supabase.
+            db_pass: randomString(32),
+            region_selection: {
+                type: 'smartGroup',
+                code: regionGroup(Intl.DateTimeFormat().resolvedOptions().timeZone)
+            }
+        });
+        if (!created?.ref) throw new Error('No project returned by Supabase.');
+
+        await setSession({
+            ...session,
+            projects: [...session.projects, {
+                ref: created.ref, name: created.name || name, region: created.region || '', status: created.status || 'COMING_UP'
+            }],
+            creating: { ref: created.ref, name: created.name || name }
+        });
+        return trackCreation(created.ref);
     }
 
     return {
@@ -292,6 +431,8 @@ notify pgrst, 'reload schema';
         parseRedirect,
         publicKeys,
         projectUrl,
+        regionGroup,
+        uniqueProjectName,
 
         isConfigured() {
             return Boolean(CONFIG.clientId && CONFIG.tokenProxyUrl);
@@ -299,8 +440,12 @@ notify pgrst, 'reload schema';
 
         start,
         select,
+        create,
 
-        /** État pour le popup : { phase: 'idle' | 'choose' | 'error', projects?, error? }. */
+        /**
+         * État pour le popup :
+         * { phase: 'idle' | 'choose' | 'creating' | 'error', projects?, organizations?, projectName?, error? }.
+         */
         async status() {
             const session = await getSession();
             if (session?.error) {
@@ -309,7 +454,17 @@ notify pgrst, 'reload schema';
                 return { phase: 'error', error: session.error };
             }
             if (session?.accessToken && Date.now() <= session.expiresAt) {
-                return { phase: 'choose', projects: session.projects };
+                if (session.creating) {
+                    // Le service worker a pu redémarrer pendant la création : reprendre le suivi.
+                    if (!creationTask) trackCreation(session.creating.ref).catch(() => {});
+                    return { phase: 'creating', projectName: session.creating.name };
+                }
+                if (session.notice) {
+                    // Erreur d'une création terminée popup fermé : affichée une fois.
+                    await setSession({ ...session, notice: null });
+                    return chooseState(session, session.notice);
+                }
+                return chooseState(session);
             }
             if (session) await endSession(session);
             return { phase: 'idle' };

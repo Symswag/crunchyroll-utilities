@@ -65,6 +65,8 @@ test/            Node built-in test runner; load-scripts.js loads the classic sc
 - **Connect with Supabase (OAuth):**
   - enabled only when `CR.SUPABASE_OAUTH.clientId` and `tokenProxyUrl` are set; otherwise the popup shows the manual setup only;
   - the service worker runs `chrome.identity.launchWebAuthFlow` with PKCE; the code is exchanged through the `oauth-token` Edge Function, never with a secret in the extension;
+  - the project list always shows, even with one project: it ends with one "Create a new project" option per organization (`new:<slug>`). `create()` posts `/projects` (name `crunchyroll-utilities[-n]`, random `db_pass`, `region_selection` smart group from the time zone), polls until `ACTIVE_HEALTHY`, then runs the same setup as `select()` with retries;
+  - while a project is being created the session holds `creating`; `status()` answers `creating` and resumes the polling if the worker restarted. A failed creation keeps the session with a one-time `notice`, so the user can pick another project;
   - the Management API token is kept in `chrome.storage.session` (`CR.OAUTH_SESSION_KEY`) only while the user picks a project, then revoked and erased;
   - setup runs idempotent SQL (table, RLS, `anon` policy), then stores `https://<ref>.supabase.co` and the public key (publishable first, then legacy anon) in the usual settings, so the sync path is unchanged;
   - the auth window usually closes the popup: the worker keeps going and stores the outcome (`oauth:status`) for the next time the popup opens;

@@ -56,3 +56,21 @@ test('publicKeys prefers publishable keys, then anon, never secret keys', () => 
 test('projectUrl builds the project REST origin', () => {
     assert.equal(SupabaseOAuth.projectUrl('abcdefghijklmnopqrst'), 'https://abcdefghijklmnopqrst.supabase.co');
 });
+
+test('regionGroup picks the Supabase region group from the time zone', () => {
+    assert.equal(SupabaseOAuth.regionGroup('Europe/Paris'), 'emea');
+    assert.equal(SupabaseOAuth.regionGroup('Africa/Casablanca'), 'emea');
+    assert.equal(SupabaseOAuth.regionGroup('Asia/Tokyo'), 'apac');
+    assert.equal(SupabaseOAuth.regionGroup('Australia/Sydney'), 'apac');
+    assert.equal(SupabaseOAuth.regionGroup('America/Montreal'), 'americas');
+    assert.equal(SupabaseOAuth.regionGroup('UTC'), 'americas');
+    assert.equal(SupabaseOAuth.regionGroup(undefined), 'americas');
+});
+
+test('uniqueProjectName avoids the names already taken', () => {
+    assert.equal(SupabaseOAuth.uniqueProjectName([]), 'crunchyroll-utilities');
+    assert.equal(SupabaseOAuth.uniqueProjectName([{ name: 'other' }]), 'crunchyroll-utilities');
+    assert.equal(SupabaseOAuth.uniqueProjectName([
+        { name: 'crunchyroll-utilities' }, { name: 'crunchyroll-utilities-2' }
+    ]), 'crunchyroll-utilities-3');
+});

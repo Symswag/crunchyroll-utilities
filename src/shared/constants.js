@@ -80,6 +80,7 @@ const CR = Object.freeze({
         oauthStart: 'oauth:start',
         oauthStatus: 'oauth:status',
         oauthSelect: 'oauth:select',
+        oauthCreate: 'oauth:create',
         oauthCancel: 'oauth:cancel'
     })
 });
