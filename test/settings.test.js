@@ -34,3 +34,13 @@ test('normalizeUrl trims whitespace and trailing slashes', () => {
     assert.equal(Settings.normalizeUrl('  https://abc.supabase.co//  '), 'https://abc.supabase.co');
     assert.equal(Settings.normalizeUrl(undefined), '');
 });
+
+test('normalizeSeekTime keeps hundredths and enforces the minimum step', () => {
+    assert.equal(Settings.normalizeSeekTime('0.05'), 0.05);
+    assert.equal(Settings.normalizeSeekTime(2.345), 2.35);
+    assert.equal(Settings.normalizeSeekTime(0.004), 1);
+    assert.equal(Settings.normalizeSeekTime('abc'), 1);
+    assert.equal(Settings.normalizeSeekTime(85), 85);
+    const hotkeys = Settings.normalizeHotkeys({ forward: [{ key: 'KeyD', time: 0.01 }] });
+    assert.equal(hotkeys.forward[0].time, 0.01);
+});

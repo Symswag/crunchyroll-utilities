@@ -32,6 +32,8 @@ const CR = Object.freeze({
 
     /** Actions multi-touches (avec une durée en secondes). */
     SEEK_HOTKEY_ACTIONS: Object.freeze(['forward', 'backward']),
+    /** Plus petit pas d'avance/recul des raccourcis (secondes) ; aussi leur précision. */
+    SEEK_STEP: 0.01,
 
     DEFAULT_HOTKEYS: Object.freeze({
         forward: [{ key: 'KeyS', time: 85 }],

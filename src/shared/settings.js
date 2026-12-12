@@ -9,6 +9,12 @@ const Settings = (() => {
 
     const isKeyCode = (value) => typeof value === 'string' && value.length > 0;
 
+    /** Durée d'un raccourci d'avance/recul : arrondie au centième, au moins CR.SEEK_STEP. */
+    function normalizeSeekTime(raw) {
+        const value = Math.round(Number(raw) / CR.SEEK_STEP) * CR.SEEK_STEP;
+        return Number.isFinite(value) && value >= CR.SEEK_STEP ? Number(value.toFixed(2)) : 1;
+    }
+
     function normalizeSingleHotkey(raw, fallback) {
         return { key: isKeyCode(raw?.key) ? raw.key : fallback.key };
     }
@@ -17,7 +23,7 @@ const Settings = (() => {
         if (!Array.isArray(raw)) return clone(fallback);
         return raw
             .filter((hk) => hk && isKeyCode(hk.key))
-            .map((hk) => ({ key: hk.key, time: Math.max(1, Math.round(Number(hk.time)) || 1) }));
+            .map((hk) => ({ key: hk.key, time: normalizeSeekTime(hk.time) }));
     }
 
     /** Fusionne la configuration stockée avec les valeurs par défaut. */
@@ -84,6 +90,7 @@ const Settings = (() => {
 
     return {
         normalizeHotkeys,
+        normalizeSeekTime,
         normalizeSkipTypes,
         normalizeCountdown,
         normalizeUrl,

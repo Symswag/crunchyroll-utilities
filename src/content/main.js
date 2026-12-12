@@ -11,6 +11,7 @@
     const FALLBACK_SYNC_MS = 1000;
 
     const boundVideos = new WeakSet();
+    const frameLoopVideos = new WeakSet();
 
     // ------------------------------------------------------------------
     // Moteur de skip
@@ -40,10 +41,30 @@
         }
     }
 
+    /**
+     * `timeupdate` ne se déclenche que toutes les ~250 ms : pendant la lecture,
+     * on vérifie aussi à chaque image affichée pour sauter au bon moment.
+     */
+    function startFrameLoop(video) {
+        if (typeof video.requestVideoFrameCallback !== 'function' || frameLoopVideos.has(video)) return;
+        frameLoopVideos.add(video);
+        const step = () => {
+            if (video.paused || video.ended || !video.isConnected) {
+                frameLoopVideos.delete(video);
+                return;
+            }
+            if (video === Player.video) onPlaybackTick();
+            video.requestVideoFrameCallback(step);
+        };
+        video.requestVideoFrameCallback(step);
+    }
+
     function bindVideo(video) {
         if (boundVideos.has(video)) return;
         boundVideos.add(video);
         ['timeupdate', 'playing', 'loadeddata', 'seeked'].forEach((name) => video.addEventListener(name, onPlaybackTick));
+        video.addEventListener('playing', () => startFrameLoop(video));
+        if (!video.paused) startFrameLoop(video);
         video.addEventListener('pause', () => Countdown.hide());
         ['loadedmetadata', 'durationchange'].forEach((name) => video.addEventListener(name, redrawHighlights));
         if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onPlaybackTick();

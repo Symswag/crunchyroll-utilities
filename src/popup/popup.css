@@ -19,6 +19,12 @@ body {
 }
 
 /* Raccourcis clavier */
+.cr-hk-time input {
+    width: 82px;
+    padding-right: 6px;
+    text-align: center;
+    font-family: monospace;
+}
 .cr-hk-row {
     display: flex;
     justify-content: space-between;

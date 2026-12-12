@@ -136,7 +136,9 @@
     gap: 3px;
 }
 .cr-row input[type="text"] {
-    width: 75px;
+    width: 120px;
+    box-sizing: border-box;
+    font-size: 14px;
     background: #2a2c33;
     color: #fff;
     border: 1px solid #444;

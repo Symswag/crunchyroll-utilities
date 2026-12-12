@@ -1,6 +1,6 @@
 # ⚙️ Crunchyroll Utilities
 
-![Version](https://img.shields.io/badge/version-9.0.0-orange.svg)
+![Version](https://img.shields.io/badge/version-9.1.0-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20Extension-blue.svg)
 
 A lightweight "Swiss Army knife" Chrome extension for Crunchyroll: auto-skip of intros, outros, recaps and previews, optional cloud sync through Supabase, and customizable keyboard shortcuts.
@@ -30,11 +30,17 @@ After updating the files, click **Reload** on the extension card, then reload th
    create table episode_skips (
      episode_id text not null,
      skip_type text not null check (skip_type in ('intro', 'outro', 'recap', 'preview')),
-     start_time real not null,
-     end_time real not null,
+     start_time double precision not null,
+     end_time double precision not null,
      updated_at timestamptz default now(),
      primary key (episode_id, skip_type)
    );
+   ```
+   Times are stored to the hundredth of a second. If you created the table earlier with `real` columns, upgrade them with:
+   ```sql
+   alter table episode_skips
+     alter column start_time type double precision,
+     alter column end_time type double precision;
    ```
    For a personal project you can disable RLS on this table; otherwise add select/insert/update/delete policies for the `anon` role.
 3. Copy the **Project URL** and the **anon / public API key**.

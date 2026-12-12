@@ -51,6 +51,9 @@ const Player = (() => {
                 video.currentTime = target;
                 return;
             }
+            // Un <input type="range"> arrondit sa valeur à son pas (1 par défaut) :
+            // on l'ouvre pour garder la précision au centième.
+            if (slider.step !== 'any') slider.step = 'any';
             slider.value = target;
             slider.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
             slider.dispatchEvent(new Event('input', { bubbles: true }));

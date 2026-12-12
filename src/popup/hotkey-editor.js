@@ -77,17 +77,20 @@ const HotkeyEditor = (() => {
         );
 
         const rows = entries.map((entry, index) => el('div', { class: 'cr-hk-row' },
-            el('label', { class: 'cr-number-field', title: I18n.t('durationSeconds') },
+            el('label', { class: 'cr-number-field cr-hk-time', title: I18n.t('durationSeconds') },
                 el('input', {
-                    type: 'number',
-                    min: 1,
-                    value: entry.time,
+                    type: 'text',
+                    placeholder: '00:10.00',
+                    autocomplete: 'off',
+                    spellcheck: false,
+                    value: Time.format(entry.time),
                     onChange: (event) => {
-                        entry.time = Math.max(1, Math.round(Number(event.target.value)) || 1);
-                        event.target.value = entry.time;
+                        // "04:28.72", "1:30", "85" ou "0,05" : une saisie invalide garde l'ancienne valeur.
+                        const parsed = Time.parse(event.target.value);
+                        if (Number.isFinite(parsed)) entry.time = Settings.normalizeSeekTime(parsed);
+                        event.target.value = Time.format(entry.time);
                     }
-                }),
-                el('span', { text: 's' })
+                })
             ),
             el('div', { class: 'cr-hk-actions' },
                 keyButton(() => entry.key, (code) => { entry.key = code; }),

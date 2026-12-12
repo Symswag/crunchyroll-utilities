@@ -38,7 +38,7 @@ const Menu = (() => {
         <div class="cr-row">
             <label for="cr-start-in" data-i18n="start"></label>
             <div class="cr-input-group">
-                <input type="text" id="cr-start-in" data-ref="start" placeholder="00:00" autocomplete="off">
+                <input type="text" id="cr-start-in" data-ref="start" placeholder="00:00.00" autocomplete="off">
                 <button class="cr-btn-time" data-ref="startNow" data-i18n-title="currTime"></button>
                 <button class="cr-btn-time" data-ref="startZero" data-i18n-title="zeroTime"></button>
             </div>
@@ -47,7 +47,7 @@ const Menu = (() => {
         <div class="cr-row">
             <label for="cr-end-in" data-i18n="end"></label>
             <div class="cr-input-group">
-                <input type="text" id="cr-end-in" data-ref="end" placeholder="01:30" autocomplete="off">
+                <input type="text" id="cr-end-in" data-ref="end" placeholder="01:30.00" autocomplete="off">
                 <button class="cr-btn-time" data-ref="endNow" data-i18n-title="currTime"></button>
                 <button class="cr-btn-time" data-ref="endMax" data-i18n-title="maxTime"></button>
             </div>
@@ -156,6 +156,8 @@ const Menu = (() => {
             Menu.setStatus('errInvalidTime');
             return;
         }
+        start = Time.round(start);
+        end = Time.round(end);
         const duration = Player.video?.duration;
         if (Number.isFinite(duration)) end = Math.min(end, duration);
         if (end <= start) {
