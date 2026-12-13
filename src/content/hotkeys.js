@@ -45,10 +45,13 @@ const Hotkeys = (() => {
         return active;
     }
 
-    /** Popup de MalSync ouvert (correction de l'anime détecté) : les raccourcis sont suspendus. */
-    function isMalSyncPopupOpen() {
-        const popup = document.getElementById('info-popup');
-        return !!popup && popup.getClientRects().length > 0;
+    /**
+     * Menu de correction de MalSync ouvert (choix de l'anime détecté) : les raccourcis sont suspendus.
+     * MalSync l'affiche dans un message flash `.type-correction` (même test que son
+     * `isCorrectionMenuOpen`), avec son interface dans un shadow DOM.
+     */
+    function isMalSyncCorrectionOpen() {
+        return document.querySelector('.type-correction') !== null;
     }
 
     /** Trouve l'action associée à une touche : { run, once } ou null. */
@@ -64,12 +67,24 @@ const Hotkeys = (() => {
         return null;
     }
 
+    /**
+     * Menu de correction MalSync ouvert : la touche n'atteint ni nos raccourcis ni ceux du
+     * lecteur Crunchyroll (Espace, F, flèches...). Le texte reste saisi (pas de preventDefault),
+     * et l'interface de MalSync n'écoute aucune touche (seulement des événements input).
+     * @returns {boolean} true si l'événement a été arrêté.
+     */
+    function blockForMalSync(event) {
+        if (!isMalSyncCorrectionOpen()) return false;
+        event.stopImmediatePropagation();
+        return true;
+    }
+
     function onKeyDown(event) {
+        if (blockForMalSync(event)) return;
+
         // Seulement sur une page de lecture, et sans modificateur (Ctrl+R, Ctrl+F... restent natifs).
         if (!Session.episodeId || !Player.video) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-
-        if (isMalSyncPopupOpen()) return;
 
         const target = realTarget(event);
         if (isEditable(target) || isEditable(deepActiveElement())) {
@@ -92,6 +107,8 @@ const Hotkeys = (() => {
     return {
         install() {
             window.addEventListener('keydown', onKeyDown, true);
+            window.addEventListener('keyup', blockForMalSync, true);
+            window.addEventListener('keypress', blockForMalSync, true);
         }
     };
 })();
