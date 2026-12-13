@@ -27,6 +27,30 @@ const Hotkeys = (() => {
             && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
     }
 
+    /**
+     * Élément réellement visé. Dans un shadow DOM (ex. l'interface de MalSync),
+     * event.target est l'hôte du shadow root, pas le champ de saisie.
+     */
+    function realTarget(event) {
+        const path = event.composedPath();
+        return path.length ? path[0] : event.target;
+    }
+
+    /** Élément focalisé, en descendant dans les shadow roots ouverts. */
+    function deepActiveElement() {
+        let active = document.activeElement;
+        while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+            active = active.shadowRoot.activeElement;
+        }
+        return active;
+    }
+
+    /** Popup de MalSync ouvert (correction de l'anime détecté) : les raccourcis sont suspendus. */
+    function isMalSyncPopupOpen() {
+        const popup = document.getElementById('info-popup');
+        return !!popup && popup.getClientRects().length > 0;
+    }
+
     /** Trouve l'action associée à une touche : { run, once } ou null. */
     function resolve(code) {
         const hotkeys = Settings.get('hotkeys');
@@ -45,10 +69,12 @@ const Hotkeys = (() => {
         if (!Session.episodeId || !Player.video) return;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-        const target = event.target;
-        if (isEditable(target)) {
+        if (isMalSyncPopupOpen()) return;
+
+        const target = realTarget(event);
+        if (isEditable(target) || isEditable(deepActiveElement())) {
             // Saisie dans notre menu : empêcher le lecteur de réagir aux touches.
-            if (target.closest('.cr-panel')) event.stopImmediatePropagation();
+            if (target instanceof Element && target.closest('.cr-panel')) event.stopImmediatePropagation();
             return;
         }
         // Un bouton focalisé gère lui-même Espace/Entrée.

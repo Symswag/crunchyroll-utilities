@@ -46,11 +46,20 @@ const Settings = (() => {
         return result;
     }
 
-    function normalizeCountdown(raw) {
-        const value = Math.round(Number(raw));
-        if (!Number.isFinite(value)) return CR.COUNTDOWN.default;
-        return Math.min(CR.COUNTDOWN.max, Math.max(CR.COUNTDOWN.min, value));
+    /**
+     * Nombre borné à [limits.min, limits.max], arrondi à limits.step (1 par défaut),
+     * limits.default si invalide.
+     */
+    function clampNumber(raw, limits) {
+        if (raw === undefined || raw === null || raw === '') return limits.default;
+        const step = limits.step || 1;
+        const value = Math.round(Number(raw) / step) * step;
+        if (!Number.isFinite(value)) return limits.default;
+        return Number(Math.min(limits.max, Math.max(limits.min, value)).toFixed(2));
     }
+
+    const normalizeCountdown = (raw) => clampNumber(raw, CR.COUNTDOWN);
+    const normalizeMenuAutoClose = (raw) => clampNumber(raw, CR.MENU_AUTO_CLOSE);
 
     const normalizeUrl = (raw) => (typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '');
     const normalizeString = (raw) => (typeof raw === 'string' ? raw.trim() : '');
@@ -58,6 +67,7 @@ const Settings = (() => {
     const NORMALIZERS = {
         skipTypes: normalizeSkipTypes,
         countdownSec: normalizeCountdown,
+        menuAutoCloseSec: normalizeMenuAutoClose,
         hotkeys: normalizeHotkeys,
         supabaseUrl: normalizeUrl,
         supabaseKey: normalizeString
@@ -93,6 +103,7 @@ const Settings = (() => {
         normalizeSeekTime,
         normalizeSkipTypes,
         normalizeCountdown,
+        normalizeMenuAutoClose,
         normalizeUrl,
 
         /** Charge tous les réglages depuis chrome.storage.local. */

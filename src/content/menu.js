@@ -22,7 +22,13 @@ const Menu = (() => {
     const TEMPLATE = `
         <div class="cr-menu-header">
             <h3>⚙️ CR Utilities</h3>
-            <button class="cr-icon-btn cr-close" data-ref="close" data-i18n-title="close">✖</button>
+            <button class="cr-icon-btn cr-close" data-ref="close" data-i18n-title="close">
+                <span class="cr-close-x">✖</span>
+                <svg class="cr-close-ring" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle class="cr-close-ring-bg" cx="12" cy="12" r="9" pathLength="100"></circle>
+                    <circle class="cr-close-ring-progress" cx="12" cy="12" r="9" pathLength="100"></circle>
+                </svg>
+            </button>
         </div>
 
         <div class="cr-section-title" data-i18n="autoSkip"></div>
@@ -65,6 +71,7 @@ const Menu = (() => {
     let refs = {};
     let autoFillExpiresAt = 0;
     let statusTimer = null;
+    let autoCloseTimer = null;
 
     const typeLabel = (type) => I18n.t(`type_${type}`);
 
@@ -98,6 +105,10 @@ const Menu = (() => {
         panel.addEventListener('mousedown', stop);
         panel.addEventListener('click', stop);
 
+        // Survoler ou utiliser le menu annule sa fermeture automatique.
+        panel.addEventListener('mouseenter', cancelAutoClose);
+        panel.addEventListener('focusin', cancelAutoClose);
+
         refs.close.addEventListener('click', () => Menu.close());
         refs.startNow.addEventListener('click', () => {
             const video = Player.video;
@@ -128,6 +139,33 @@ const Menu = (() => {
         refs.types.querySelectorAll('input').forEach((input) => {
             input.checked = skipTypes[input.value];
         });
+    }
+
+    // ------------------------------------------------------------------
+    // Fermeture automatique (après un ajout rapide)
+    // ------------------------------------------------------------------
+    function cancelAutoClose() {
+        clearTimeout(autoCloseTimer);
+        autoCloseTimer = null;
+        refs.close?.classList.remove('cr-autoclosing');
+    }
+
+    /** Remplace la croix par un anneau qui se vide pendant `seconds`. */
+    function startCloseRing(seconds) {
+        refs.close.style.setProperty('--cr-autoclose-duration', `${seconds}s`);
+        refs.close.classList.remove('cr-autoclosing');
+        void refs.close.offsetWidth; // Reflow : relance l'animation depuis le début.
+        refs.close.classList.add('cr-autoclosing');
+    }
+
+    function scheduleAutoClose() {
+        cancelAutoClose();
+        const seconds = Settings.get('menuAutoCloseSec');
+        startCloseRing(seconds);
+        autoCloseTimer = setTimeout(() => {
+            autoCloseTimer = null;
+            Menu.close();
+        }, seconds * 1000);
     }
 
     // ------------------------------------------------------------------
@@ -193,6 +231,7 @@ const Menu = (() => {
 
         open() {
             if (!panel) return;
+            cancelAutoClose();
             panel.classList.add('cr-open');
             const video = Player.video;
             if (video && Date.now() > autoFillExpiresAt) {
@@ -201,6 +240,7 @@ const Menu = (() => {
         },
 
         close() {
+            cancelAutoClose();
             panel?.classList.remove('cr-open');
         },
 
@@ -209,11 +249,17 @@ const Menu = (() => {
             else Menu.open();
         },
 
-        /** Ajoute directement un segment de durée par défaut à partir du temps courant. */
+        /**
+         * Ajoute directement un segment de durée par défaut à partir du temps courant.
+         * Le menu s'ouvre pour montrer le résultat, puis se referme seul après le délai
+         * réglé, sauf s'il était déjà ouvert ou si la souris passe dessus.
+         */
         quickAdd(type) {
             const video = Player.video;
             if (!panel || !video) return;
+            const wasOpen = Menu.isOpen() && !autoCloseTimer;
             panel.classList.add('cr-open');
+            if (!wasOpen && !panel.matches(':hover')) scheduleAutoClose();
             const start = video.currentTime;
             saveSegment(type, start, SegmentLogic.defaultEnd(start, video.duration));
         },

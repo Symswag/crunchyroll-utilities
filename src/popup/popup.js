@@ -21,6 +21,7 @@
     const urlInput = document.getElementById('cr-supa-url');
     const keyInput = document.getElementById('cr-supa-key');
     const countdownInput = document.getElementById('cr-countdown-sec');
+    const autoCloseInput = document.getElementById('cr-menu-autoclose-sec');
     const statusEl = document.getElementById('cr-status');
 
     const cloud = {
@@ -174,12 +175,14 @@
             supabaseUrl: urlInput.value,
             supabaseKey: keyInput.value,
             countdownSec: countdownInput.value,
+            menuAutoCloseSec: autoCloseInput.value,
             hotkeys: HotkeyEditor.value()
         });
 
         // Réafficher les valeurs normalisées (ex. URL sans "/" final).
         urlInput.value = Settings.get('supabaseUrl');
         countdownInput.value = Settings.get('countdownSec');
+        autoCloseInput.value = Settings.get('menuAutoCloseSec');
         renderCloud();
 
         if (!Settings.isCloudConfigured()) {
@@ -240,10 +243,14 @@
         I18n.translate();
         countdownInput.min = CR.COUNTDOWN.min;
         countdownInput.max = CR.COUNTDOWN.max;
+        autoCloseInput.min = CR.MENU_AUTO_CLOSE.min;
+        autoCloseInput.max = CR.MENU_AUTO_CLOSE.max;
+        autoCloseInput.step = CR.MENU_AUTO_CLOSE.step;
 
         await Settings.load();
         fillCredentialInputs();
         countdownInput.value = Settings.get('countdownSec');
+        autoCloseInput.value = Settings.get('menuAutoCloseSec');
         HotkeyEditor.mount(document.getElementById('cr-hotkeys-container'), Settings.get('hotkeys'));
 
         // Sans app OAuth configurée, le réglage manuel est le seul moyen : l'ouvrir.

@@ -29,6 +29,44 @@
 .cr-panel.cr-open {
     display: block;
 }
+
+/* Bouton fermer : pendant la fermeture auto, la croix laisse place à un anneau qui se vide. */
+.cr-close {
+    position: relative;
+    width: 22px;
+    height: 22px;
+}
+.cr-close-ring {
+    display: none !important;
+    width: 22px !important;
+    height: 22px !important;
+    transform: rotate(-90deg) !important;
+}
+.cr-close.cr-autoclosing .cr-close-x {
+    display: none;
+}
+.cr-close.cr-autoclosing .cr-close-ring {
+    display: block !important;
+}
+.cr-close-ring-bg {
+    fill: none !important;
+    stroke: rgba(255, 255, 255, 0.15) !important;
+    stroke-width: 3 !important;
+}
+.cr-close-ring-progress {
+    fill: none !important;
+    stroke: #f47521 !important;
+    stroke-width: 3 !important;
+    stroke-linecap: round !important;
+    stroke-dasharray: 100 !important; /* = pathLength */
+    stroke-dashoffset: 0;
+}
+.cr-close.cr-autoclosing .cr-close-ring-progress {
+    animation: cr-close-ring-drain var(--cr-autoclose-duration, 5s) linear forwards;
+}
+@keyframes cr-close-ring-drain {
+    to { stroke-dashoffset: 100; }
+}
 .cr-panel::-webkit-scrollbar { width: 6px; }
 .cr-panel::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); border-radius: 4px; }
 .cr-panel::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 4px; }

@@ -14,6 +14,7 @@ const CR = Object.freeze({
     STORAGE_KEYS: Object.freeze({
         skipTypes: 'cr_skip_types',
         countdownSec: 'cr_countdown_sec',
+        menuAutoCloseSec: 'cr_menu_autoclose_sec',
         hotkeys: 'cr_hotkeys_multi',
         supabaseUrl: 'cr_supa_url',
         supabaseKey: 'cr_supa_key'
@@ -64,6 +65,9 @@ const CR = Object.freeze({
     }),
 
     COUNTDOWN: Object.freeze({ default: 3, min: 1, max: 15 }),
+
+    /** Délai avant la fermeture auto du menu ouvert par un ajout rapide (secondes). */
+    MENU_AUTO_CLOSE: Object.freeze({ default: 5, min: 1, max: 60, step: 0.1 }),
 
     /** Durée par défaut d'un segment ajouté (secondes). */
     DEFAULT_SEGMENT_LENGTH: 90,

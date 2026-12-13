@@ -135,3 +135,8 @@ body {
 @keyframes cr-pulse {
     50% { opacity: 0.5; }
 }
+
+/* Délai de fermeture auto : accepte une décimale (ex. 12.5). */
+#cr-menu-autoclose-sec {
+    width: 42px;
+}

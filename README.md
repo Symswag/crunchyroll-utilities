@@ -1,6 +1,6 @@
 # ⚙️ Crunchyroll Utilities
 
-![Version](https://img.shields.io/badge/version-9.3.1-orange.svg)
+![Version](https://img.shields.io/badge/version-9.4.0-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Chrome%20Extension-blue.svg)
 
 A lightweight "Swiss Army knife" Chrome extension for Crunchyroll: auto-skip of intros, outros, recaps and previews, optional cloud sync through Supabase, and customizable keyboard shortcuts.

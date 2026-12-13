@@ -25,6 +25,16 @@ test('normalizeCountdown clamps to the allowed range', () => {
     assert.equal(Settings.normalizeCountdown(99), 15);
 });
 
+test('normalizeMenuAutoClose clamps to the allowed range', () => {
+    assert.equal(Settings.normalizeMenuAutoClose(undefined), 5);
+    assert.equal(Settings.normalizeMenuAutoClose(''), 5);
+    assert.equal(Settings.normalizeMenuAutoClose('12'), 12);
+    assert.equal(Settings.normalizeMenuAutoClose('1.5'), 1.5);
+    assert.equal(Settings.normalizeMenuAutoClose(2.34), 2.3);
+    assert.equal(Settings.normalizeMenuAutoClose(0), 1);
+    assert.equal(Settings.normalizeMenuAutoClose(600), 60);
+});
+
 test('normalizeSkipTypes defaults every type to enabled', () => {
     assert.deepEqual(plain(Settings.normalizeSkipTypes({ outro: false, bogus: true })),
         { intro: true, outro: false, recap: true, preview: true });

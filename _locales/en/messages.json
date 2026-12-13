@@ -26,6 +26,9 @@
   "countdownLength": {
     "message": "Countdown before a skip"
   },
+  "menuAutoClose": {
+    "message": "Menu auto-close after a quick add"
+  },
   "durationSeconds": {
     "message": "Duration (seconds)"
   },

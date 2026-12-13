@@ -26,6 +26,9 @@
   "countdownLength": {
     "message": "Compte à rebours avant un skip"
   },
+  "menuAutoClose": {
+    "message": "Fermeture auto du menu après un ajout rapide"
+  },
   "durationSeconds": {
     "message": "Durée (secondes)"
   },
