@@ -84,6 +84,15 @@ const HotkeyEditor = (() => {
                     autocomplete: 'off',
                     spellcheck: false,
                     value: Time.format(entry.time),
+                    // Sélectionne toute la valeur à l'entrée dans le champ, pour la remplacer d'un coup.
+                    // Au clic, le mousedown placerait le curseur et effacerait la sélection :
+                    // on l'annule tant que le champ n'a pas le focus.
+                    onMouseDown: (event) => {
+                        if (document.activeElement === event.target) return;
+                        event.preventDefault();
+                        event.target.focus();
+                    },
+                    onFocus: (event) => event.target.select(),
                     onChange: (event) => {
                         // "04:28.72", "1:30", "85" ou "0,05" : une saisie invalide garde l'ancienne valeur.
                         const parsed = Time.parse(event.target.value);
