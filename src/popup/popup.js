@@ -22,6 +22,7 @@
     const keyInput = document.getElementById('cr-supa-key');
     const countdownInput = document.getElementById('cr-countdown-sec');
     const autoCloseInput = document.getElementById('cr-menu-autoclose-sec');
+    const autoCloseResumeInput = document.getElementById('cr-menu-autoclose-resume');
     const statusEl = document.getElementById('cr-status');
 
     const cloud = {
@@ -176,6 +177,7 @@
             supabaseKey: keyInput.value,
             countdownSec: countdownInput.value,
             menuAutoCloseSec: autoCloseInput.value,
+            menuAutoCloseResume: autoCloseResumeInput.checked,
             hotkeys: HotkeyEditor.value()
         });
 
@@ -251,6 +253,7 @@
         fillCredentialInputs();
         countdownInput.value = Settings.get('countdownSec');
         autoCloseInput.value = Settings.get('menuAutoCloseSec');
+        autoCloseResumeInput.checked = Settings.get('menuAutoCloseResume');
         HotkeyEditor.mount(document.getElementById('cr-hotkeys-container'), Settings.get('hotkeys'));
 
         // Sans app OAuth configurée, le réglage manuel est le seul moyen : l'ouvrir.

@@ -29,6 +29,9 @@
   "menuAutoClose": {
     "message": "Menu auto-close after a quick add"
   },
+  "menuAutoCloseResume": {
+    "message": "Resume playback when the menu auto-closes"
+  },
   "durationSeconds": {
     "message": "Duration (seconds)"
   },

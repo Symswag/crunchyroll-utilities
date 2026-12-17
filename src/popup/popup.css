@@ -140,3 +140,7 @@ body {
 #cr-menu-autoclose-sec {
     width: 42px;
 }
+#cr-menu-autoclose-resume {
+    accent-color: #f47521;
+    margin: 0;
+}

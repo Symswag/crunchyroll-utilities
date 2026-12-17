@@ -15,6 +15,7 @@ const CR = Object.freeze({
         skipTypes: 'cr_skip_types',
         countdownSec: 'cr_countdown_sec',
         menuAutoCloseSec: 'cr_menu_autoclose_sec',
+        menuAutoCloseResume: 'cr_menu_autoclose_resume',
         hotkeys: 'cr_hotkeys_multi',
         supabaseUrl: 'cr_supa_url',
         supabaseKey: 'cr_supa_key'

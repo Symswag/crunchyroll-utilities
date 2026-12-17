@@ -25,6 +25,10 @@ test('normalizeCountdown clamps to the allowed range', () => {
     assert.equal(Settings.normalizeCountdown(99), 15);
 });
 
+test('menuAutoCloseResume defaults to true', () => {
+    assert.equal(Settings.get('menuAutoCloseResume'), true);
+});
+
 test('normalizeMenuAutoClose clamps to the allowed range', () => {
     assert.equal(Settings.normalizeMenuAutoClose(undefined), 5);
     assert.equal(Settings.normalizeMenuAutoClose(''), 5);

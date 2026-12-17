@@ -61,6 +61,9 @@ const Settings = (() => {
     const normalizeCountdown = (raw) => clampNumber(raw, CR.COUNTDOWN);
     const normalizeMenuAutoClose = (raw) => clampNumber(raw, CR.MENU_AUTO_CLOSE);
 
+    /** Booléen, `fallback` si la valeur stockée n'en est pas un. */
+    const normalizeBoolean = (fallback) => (raw) => (typeof raw === 'boolean' ? raw : fallback);
+
     const normalizeUrl = (raw) => (typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '');
     const normalizeString = (raw) => (typeof raw === 'string' ? raw.trim() : '');
 
@@ -68,6 +71,7 @@ const Settings = (() => {
         skipTypes: normalizeSkipTypes,
         countdownSec: normalizeCountdown,
         menuAutoCloseSec: normalizeMenuAutoClose,
+        menuAutoCloseResume: normalizeBoolean(true),
         hotkeys: normalizeHotkeys,
         supabaseUrl: normalizeUrl,
         supabaseKey: normalizeString

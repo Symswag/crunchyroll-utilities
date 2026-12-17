@@ -72,6 +72,11 @@ const Player = (() => {
             if (video) Player.seek(video.currentTime + 0.001);
         },
 
+        /** Relance la lecture si la vidéo est en pause (sauf en fin d'épisode). */
+        resume() {
+            if (video?.paused && !video.ended) video.play().catch(() => {});
+        },
+
         togglePlay() {
             if (!video) return;
             if (video.paused) video.play().catch(() => {});

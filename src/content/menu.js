@@ -165,6 +165,7 @@ const Menu = (() => {
         autoCloseTimer = setTimeout(() => {
             autoCloseTimer = null;
             Menu.close();
+            if (Settings.get('menuAutoCloseResume')) Player.resume();
         }, seconds * 1000);
     }
 
@@ -252,7 +253,8 @@ const Menu = (() => {
         /**
          * Ajoute directement un segment de durée par défaut à partir du temps courant.
          * Le menu s'ouvre pour montrer le résultat, puis se referme seul après le délai
-         * réglé, sauf s'il était déjà ouvert ou si la souris passe dessus.
+         * réglé, sauf s'il était déjà ouvert ou si la souris passe dessus. À cette
+         * fermeture automatique, la lecture reprend si l'épisode est en pause (réglable).
          */
         quickAdd(type) {
             const video = Player.video;
